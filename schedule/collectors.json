@@ -1,0 +1,29 @@
+{
+  "collectors": [
+    { "name": "User", "cronHint": "daily 02:00", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "Group", "cronHint": "daily 02:10", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "Membership", "cronHint": "daily 02:20", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "Computer", "cronHint": "daily 02:40", "intervalHours": 24, "graceMinutes": 180, "enabled": true },
+    { "name": "Domain", "cronHint": "daily 03:00", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "Structure", "cronHint": "daily 03:10", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "Site", "cronHint": "daily 03:20", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "Delegation", "cronHint": "daily 03:30", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "Laps", "cronHint": "daily 03:40", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "PasswordPolicy", "cronHint": "daily 03:50", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "KeyCredentialLink", "cronHint": "daily 04:00", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "GppPassword", "cronHint": "daily 04:10", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "CertServices", "cronHint": "daily 04:30", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "EntraDirectory", "cronHint": "daily 05:00", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "EntraApp", "cronHint": "daily 05:20", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "EntraRole", "cronHint": "daily 05:40", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "Pim", "cronHint": "daily 05:50", "intervalHours": 24, "graceMinutes": 60, "enabled": true },
+    { "name": "PimActivation", "cronHint": "hourly", "intervalHours": 1, "graceMinutes": 30, "enabled": true },
+    { "name": "AuthPosture", "cronHint": "daily 06:10", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "AzureHierarchy", "cronHint": "daily 06:30", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "AzureResource", "cronHint": "daily 06:50", "intervalHours": 24, "graceMinutes": 180, "enabled": true },
+    { "name": "AzureRbac", "cronHint": "daily 07:10", "intervalHours": 24, "graceMinutes": 180, "enabled": true },
+    { "name": "Acl", "cronHint": "weekly Sunday 01:00", "intervalHours": 168, "graceMinutes": 360, "enabled": true },
+    { "name": "DcProtocol", "cronHint": "daily 07:40", "intervalHours": 24, "graceMinutes": 120, "enabled": true },
+    { "name": "HostProtocol", "cronHint": "weekly Sunday 02:00", "intervalHours": 168, "graceMinutes": 360, "enabled": false }
+  ]
+}
