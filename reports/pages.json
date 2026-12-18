@@ -1,0 +1,19 @@
+{
+  "dataset": "IdentityEvidence",
+  "schema": "model",
+  "refresh": "scheduled",
+  "pages": [
+    { "name": "Collection quality", "view": "model.vw_CollectionQuality" },
+    { "name": "AD hygiene", "view": "model.vw_AdHygiene" },
+    { "name": "Directory structure", "view": "model.vw_DirectoryStructure" },
+    { "name": "Certificate policy", "view": "model.vw_CertificatePolicy" },
+    { "name": "Protocol posture", "view": "model.vw_ProtocolPosture" },
+    { "name": "Entra privileged access", "view": "model.vw_EntraPrivileged" },
+    { "name": "App role assignments", "view": "model.vw_AppRoleAssignments" },
+    { "name": "Hybrid overlap", "view": "model.vw_HybridOverlap" },
+    { "name": "Additional identity lists", "view": "model.vw_AdditionalIdentityLists" },
+    { "name": "Replication rights", "view": "model.vw_ReplicationRights" },
+    { "name": "Evidence", "view": "model.vw_Evidence" },
+    { "name": "Drift", "view": "model.vw_Drift" }
+  ]
+}
