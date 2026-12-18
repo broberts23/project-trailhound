@@ -1,0 +1,23 @@
+Identity Evidence
+Copyright 2026 Identity Evidence contributors
+
+This is an independent reimplementation. It is not affiliated with or endorsed by Specter Ops, Inc.
+
+BloodHound, SharpHound, and AzureHound are names of Specter Ops, Inc. projects. Those names are used here only to identify the upstream works. Apache-2.0 section 6 does not grant any other use of those names.
+
+Vendored unmodified files, Copyright Specter Ops, Inc., Apache License 2.0:
+
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/ad.cue
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/azure.cue
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/commonSearchesAGI.ts
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/commonSearchesAGT.ts
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/DomainInfo.tsx
+- third-party/specterops/bloodhound/4d788d206fd1ad14ed463f5723c83bf69d728796/TenantInfo.tsx
+
+Pinned commits:
+
+- https://github.com/SpecterOps/BloodHound 4d788d206fd1ad14ed463f5723c83bf69d728796
+- https://github.com/SpecterOps/SharpHound 3a227dd49008416508e4aabf3a489a5c53cac940
+- https://github.com/SpecterOps/AzureHound bebffccae147d6c5ba76289a15742861bbbf2a7f (tag v3.1.6)
+
+SharpHound and AzureHound implementation source is not included. Collection method names and Graph permission names are cited in docs/SOURCES.md.

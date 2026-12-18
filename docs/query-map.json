@@ -1,0 +1,786 @@
+[
+    {
+        "name":  "All Domain Admins",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map domain trusts",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Locations of Tier Zero / High Value objects",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map OU structure",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Location of AdminSDHolder Protected objects",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map AD site topology",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map site controllers",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map site-linked GPOs",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map site-linked GPO controllers",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Map site servers to computers",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Principals with DCSync privileges",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Principals with foreign domain group membership",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Computers where Domain Users are local administrators",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Computers where Domain Users can read LAPS passwords",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Paths from Domain Users to Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Workstations where Domain Users can RDP",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Servers where Domain Users can RDP",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Dangerous privileges for Domain Users groups",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Domain Admins logons to non-Domain Controllers",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Kerberoastable members of Tier Zero / High Value groups",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Additional identity lists",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All Kerberoastable users",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Additional identity lists",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Kerberoastable users with most admin privileges",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "AS-REP Roastable users (DontReqPreAuth)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Additional identity lists",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Shortest paths to systems trusted for unconstrained delegation",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths to Domain Admins from Kerberoastable users",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths to Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths from Domain Users to Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths to Domain Admins",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths from Owned objects to Tier Zero",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths from Owned objects",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "PKI hierarchy",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Public Key Services container",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Directory structure",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Enrollment rights on published certificate templates",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Enrollment rights on published ESC1 certificate templates",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on published ESC2 certificate templates",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on published enrollment agent certificate templates",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Enrollment rights on published certificate templates with no security extension",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Compromising permissions on ADCS nodes (ESC5)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on certificate templates published to Enterprise CA with User Specified SAN enabled (ESC6)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on certificate templates published to Enterprise CA with disabled security extension (ESC16)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "CA Administrators and CA Managers (ESC7)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on certificate templates published to Enterprise CA with vulnerable HTTP(S) endpoint (ESC8)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Enrollment rights on certificate templates published to Enterprise CA with vulnerable RPC endpoint (ESC11)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Domain controllers with weak certificate binding enabled",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Domain controllers with UPN certificate mapping enabled",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Non-default permissions on IssuancePolicy nodes",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Enrollment rights on CertTemplates with OIDGroupLink",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Certificate policy",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Enabled Tier Zero / High Value principals inactive for 60 days",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Tier Zero / High Value enabled users not requiring smart card authentication",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Domains where any user can join a computer to the domain",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Domains with smart card accounts where smart account passwords do not expire",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Cross-forest trusts with abusable configuration",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Computers with unsupported operating systems",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Users which do not require password to authenticate",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Users with passwords not rotated in over 1 year",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Nested groups within Tier Zero / High Value",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Disabled Tier Zero / High Value principals",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Principals with passwords stored using reversible encryption",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Principals with DES-only Kerberos authentication",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Principals with weak supported Kerberos encryption types",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Tier Zero / High Value users with non-expiring passwords",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Tier Zero principals without AdminSDHolder protection",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "AdminSDHolder to protected objects relationship",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All Global Administrators",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All members of high privileged roles",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Entra Users with Entra Admin Role direct eligibility",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Entra Users with Entra Admin Roles group delegated eligibility",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Entra Users with Entra Admin Role approval (direct)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Entra Users with Entra Admin Role approval (group delegated)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Shortest paths from Entra Users to Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths to privileged roles",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths from Azure Applications to Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Shortest paths to Azure Subscriptions",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "All service principals with Microsoft Graph privilege to grant arbitrary App Roles",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "App role assignments",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All service principals with Microsoft Graph App Role assignments",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "App role assignments",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Foreign principals in Tier Zero / High Value targets",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Tier Zero AD principals synchronized with Entra ID",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Tier Zero / High Value external Entra ID users",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Devices with unsupported operating systems",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "AD hygiene",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Entra Users synced from On-Prem Users added to Domain Admins group",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users with Entra Admin Roles (direct)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users with Entra Admin Roles (group delegated)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users with Azure RM Roles (direct)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users with Azure RM Roles (group delegated)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users that Own Entra Objects",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "On-Prem Users synced to Entra Users with Entra Group Membership",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Hybrid overlap",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Synced Entra Users with Entra Admin Role direct eligibility",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Synced Entra Users with Entra Admin Roles group delegated eligibility",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Synced Entra Users with Entra Admin Role approval (direct)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Synced Entra Users with Entra Admin Role approval (group delegated)",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Entra privileged access",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All coerce and NTLM relay edges",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "ESC8-vulnerable Enterprise CAs",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "ESC11-vulnerable Enterprise CAs",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Computers with the outgoing NTLM setting set to Deny all",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Protocol posture",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "All members of Protected Users",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Protocol posture",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "DCs vulnerable to NTLM relay to LDAP attacks",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  null,
+        "disposition":  "not-built",
+        "reason":  "Requires a pathfinding edge, a session, or an attack-named finding."
+    },
+    {
+        "name":  "Computers with the WebClient running",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Protocol posture",
+        "disposition":  "page",
+        "reason":  null
+    },
+    {
+        "name":  "Computers not requiring inbound SMB signing",
+        "source":  "commonSearchesAGI.ts",
+        "sha":  "4d788d206fd1ad14ed463f5723c83bf69d728796",
+        "page":  "Protocol posture",
+        "disposition":  "page",
+        "reason":  null
+    }
+]

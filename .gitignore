@@ -1,0 +1,5 @@
+.env
+*.user
+output/
+*.log
+health/www/*.html
