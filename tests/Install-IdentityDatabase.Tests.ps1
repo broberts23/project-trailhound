@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 BeforeAll {
@@ -17,11 +17,11 @@ Describe 'Install-IdentityDatabase.ps1' {
     }
 
     It 'applies the schema, report views, and model scripts in order, stopping on error' {
-        $output = & $TestState.Install -ConnectionString 'Server=sql01;Database=IdentityEvidence'
+        $output = & $TestState.Install -ConnectionString 'Server=sql01;Database=TrailHound'
         $expected = 'sql\001_schemas.sql', 'sql\002_report_views.sql', 'sql\003_model.sql' | ForEach-Object { Join-Path $script:RepoRoot $_ }
         Should-BeCollection -Expected $expected -Actual $TestState.Applied.ToArray()
         $TestState.Applied | Should-All { Test-Path -LiteralPath $_ }
-        Should-Invoke Invoke-Sqlcmd -Times 3 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql01;Database=IdentityEvidence' -and $AbortOnError }
+        Should-Invoke Invoke-Sqlcmd -Times 3 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql01;Database=TrailHound' -and $AbortOnError }
         Should-BeCollection -Expected @('Applied sql\001_schemas.sql', 'Applied sql\002_report_views.sql', 'Applied sql\003_model.sql') -Actual @($output)
     }
 

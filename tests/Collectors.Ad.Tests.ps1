@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 BeforeAll {
@@ -333,7 +333,7 @@ Describe 'AD DS collectors' {
                     objectSid                                  = ConvertTo-SidBytes "$script:DomainSid-2102"
                     sAMAccountName                             = 'FS01$'
                     userAccountControl                         = 0
-                    'msDS-AllowedToActOnBehalfOfOtherIdentity' = ConvertTo-SecurityDescriptorBytes "O:BAD:(A;CCDCLCSWRPWPDTLOCRSDRCWDWO;$script:DomainSid-1107)" 
+                    'msDS-AllowedToActOnBehalfOfOtherIdentity' = ConvertTo-SecurityDescriptorBytes "O:BAD:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;$script:DomainSid-1107)" 
                 }
             }
             $rows = @(Get-AdDelegationInventory)
@@ -430,7 +430,7 @@ Describe 'AD DS collectors' {
 
     Describe 'Get-AdAclInventory' {
         BeforeEach {
-            $sddl = "O:$script:DomainSid-512G:$script:DomainSid-512D:(A;CCDCLCSWRPWPDTLOCRSDRCWDWO;$script:DomainSid-512)(O;CR;00299570-246d-11d0-a768-00aa006e0529;$script:DomainSid-1105)(A;ID;RPWP;S-1-5-32-544)"
+            $sddl = "O:$script:DomainSid-512G:$script:DomainSid-512D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;$script:DomainSid-512)(OA;;CR;00299570-246d-11d0-a768-00aa006e0529;;$script:DomainSid-1105)(A;ID;RPWP;;;S-1-5-32-544)"
             Mock Invoke-LdapSearch {
                 New-LdapSearchResult @{ 
                     nTSecurityDescriptor = ConvertTo-SecurityDescriptorBytes $sddl

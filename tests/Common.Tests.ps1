@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 BeforeAll {
@@ -93,8 +93,8 @@ Describe 'Invoke-IdentitySql' {
     }
 
     It 'opens the connection string it was given' {
-        Invoke-IdentitySql -ConnectionString 'Server=sql02;Database=IdentityEvidence' -Query 'SELECT 1 AS n' | Out-Null
-        Should-Invoke New-IdentitySqlConnection -Times 1 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql02;Database=IdentityEvidence' }
+        Invoke-IdentitySql -ConnectionString 'Server=sql02;Database=TrailHound' -Query 'SELECT 1 AS n' | Out-Null
+        Should-Invoke New-IdentitySqlConnection -Times 1 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql02;Database=TrailHound' }
         $script:Connection.State.Opened | Should-Be 1
     }
 
@@ -526,11 +526,7 @@ Describe 'ConvertTo-IdentityHealthHtml' {
         $html = ConvertTo-IdentityHealthHtml -Rows @($rows)
         $html | Should-MatchString '<td>User</td><td>daily 02:00</td>'
         $html | Should-MatchString '<td>1842</td><td>0</td><td>False</td>'
-        $html | Should-MatchString '&lt
-script&gt
-alert\(1\)&lt
-/script&gt
-'
+        $html | Should-MatchString '&lt;script&gt;alert\(1\)&lt;/script&gt;'
         $html | Should-NotMatchString '<script>'
     }
 

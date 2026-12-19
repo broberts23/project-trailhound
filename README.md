@@ -1,8 +1,10 @@
-# Identity Evidence
+# TrailHound
 
-Identity Evidence is a PowerShell 7.6 and SQL Server inventory pipeline for Active Directory, AD CS, protocol posture, Entra ID, PIM, and Azure resource access. It projects collected JSON snapshots into a relational star schema that Power BI reads through an on-premises data gateway.
+TrailHound is a PowerShell 7.6 and SQL Server inventory pipeline for Active Directory, AD CS, protocol posture, Entra ID, PIM, and Azure resource access. It collects configuration and relationship snapshots as JSON and projects them into a relational star schema that Power BI reads through an on-premises data gateway.
 
-The project borrows its object model and non-pathfinding report questions from BloodHound Community Edition while pairing them with an evidence catalogue covering a targeted slice of ASD Essentials for enterprise IT (Identity services and Privileged environments). It does not run a graph database, simulate attack paths, or assign compliance effectiveness ratings.
+Derived from [BloodHound Community Edition](https://github.com/SpecterOps/BloodHound), TrailHound reimplements BloodHound's Active Directory and Azure object model, the SharpHound and AzureHound collection methods, and the non-pathfinding report questions without running a graph database or simulating attack paths. It pairs those snapshots with an evidence catalogue covering a targeted slice of ASD Essentials for enterprise IT (Identity services and Privileged environments), leaving compliance effectiveness ratings to human reviewers.
+
+TrailHound is an independent reimplementation, not affiliated with or endorsed by SpecterOps, Inc.; pinned upstream commits and vendored files are recorded in [NOTICE](NOTICE) and [Sources](docs/SOURCES.md).
 
 ## Documentation
 

@@ -8,7 +8,7 @@ processors:
   batch: {}
 exporters:
   file:
-    path: ./output/identity-evidence.jsonl
+    path: ./output/trailhound.jsonl
 service:
   pipelines:
     logs:

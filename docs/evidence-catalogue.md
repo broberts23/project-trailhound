@@ -1,6 +1,6 @@
 # Evidence Catalogue
 
-Identity Evidence gathers technical observations for a focused slice of [ASD Essentials for enterprise IT](https://www.cyber.gov.au/essentials/publication/essentials-for-enterprise-it), covering parts of **Identity services** and **Privileged environments**. It acts as an evidence feeder rather than an assessment engine: the indicators of good practice from the 15 October 2026 [assessment evidence guide](https://www.cyber.gov.au/essentials/publication/assessment-evidence-guide-for-enterprise-it) guide what the scripts collect, while determining whether an action is `not effective`, `partially effective`, or `fully effective` remains a human judgement.
+TrailHound gathers technical observations for a focused slice of [ASD Essentials for enterprise IT](https://www.cyber.gov.au/essentials/publication/essentials-for-enterprise-it), covering parts of **Identity services** and **Privileged environments**. It acts as an evidence feeder rather than an assessment engine: the indicators of good practice from the 15 October 2026 [assessment evidence guide](https://www.cyber.gov.au/essentials/publication/assessment-evidence-guide-for-enterprise-it) guide what the scripts collect, while determining whether an action is `not effective`, `partially effective`, or `fully effective` remains a human judgement.
 
 ## In-scope actions
 

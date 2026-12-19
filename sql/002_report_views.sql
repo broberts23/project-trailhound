@@ -1,6 +1,6 @@
--- Copyright 2026 Identity Evidence contributors
+-- Copyright 2026 TrailHound contributors
 -- SPDX-License-Identifier: Apache-2.0
-USE IdentityEvidence;
+USE TrailHound;
 GO
 
 CREATE OR ALTER VIEW model.vw_CollectionQuality AS

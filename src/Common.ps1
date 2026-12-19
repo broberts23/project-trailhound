@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 Set-StrictMode -Version 3.0
@@ -261,7 +261,7 @@ function ConvertTo-IdentityHealthHtml {
     param([object[]]$Rows = @())
     $columns = 'Collector', 'CronHint', 'LastSuccess', 'LastFailure', 'LastObjectCount', 'LastExitCode', 'Overdue', 'Detail'
     $body = [System.Text.StringBuilder]::new()
-    [void]$body.Append('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Identity evidence health</title></head><body>')
+    [void]$body.Append('<!DOCTYPE html><html><head><meta charset="utf-8"><title>TrailHound health</title></head><body>')
     [void]$body.Append('<h1>Collector health</h1><table border="1"><tr><th>Collector</th><th>Schedule</th><th>Last success</th><th>Last failure</th><th>Objects</th><th>Exit</th><th>Overdue</th><th>Detail</th></tr>')
     foreach ($row in $Rows) {
         [void]$body.Append('<tr>')

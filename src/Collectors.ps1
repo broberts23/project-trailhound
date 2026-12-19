@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 Set-StrictMode -Version 3.0

@@ -1,6 +1,6 @@
 # Deployment
 
-This guide walks through deploying Identity Evidence into an existing, network-connected PROTECTED environment. Follow the installation steps in order so each host only receives the credentials and network paths it actually needs, and use the firewall and proxy tables at the end when raising network change requests.
+This guide walks through deploying TrailHound into an existing, network-connected PROTECTED environment. Follow the installation steps in order so each host only receives the credentials and network paths it actually needs, and use the firewall and proxy tables at the end when raising network change requests.
 
 ## Host roles
 
@@ -9,7 +9,7 @@ The design separates data collection, storage, health monitoring, and cloud repo
 | Host | Software | Role |
 | --- | --- | --- |
 | Collection host | Windows Server, PowerShell 7.6 (`pwsh`), RSAT is not required | Runs collectors, the supervisor, and the model export |
-| SQL Server | SQL Server, database `IdentityEvidence` | Stores `inventory`, `model`, and `health` |
+| SQL Server | SQL Server, database `TrailHound` | Stores `inventory`, `model`, and `health` |
 | Health host | PowerShell 7.6 | Runs `Start-IdentityHealthSite.ps1`; may share the collection host |
 | Gateway host | On-premises data gateway, HTTPS mode | Refreshes the Power BI dataset from SQL Server |
 | Build host | Outside the PROTECTED network | Builds and signs the package; the collection host never pulls from GitHub |
@@ -30,7 +30,7 @@ flowchart TB
 
 ## 1. Import the release package
 
-Because the collection server does not pull directly from GitHub, build and sign the package externally and transfer it across your approved import path. Verify the file hashes against the build manifest, then extract the files into a versioned directory such as `C:\IdentityEvidence\0.1.0`. Scheduled tasks should always reference that pinned version folder; when upgrading later, stage the new version in a separate directory rather than overwriting files while tasks may be running.
+Because the collection server does not pull directly from GitHub, build and sign the package externally and transfer it across your approved import path. Verify the file hashes against the build manifest, then extract the files into a versioned directory such as `C:\TrailHound\0.1.0`. Scheduled tasks should always reference that pinned version folder; when upgrading later, stage the new version in a separate directory rather than overwriting files while tasks may be running.
 
 ## 2. Provision the database and logins
 
@@ -40,7 +40,7 @@ From a host that can reach SQL Server, run the database installer with an admini
 pwsh -NoProfile -File .\src\Install-IdentityDatabase.ps1 -ConnectionString $env:IDENTITY_SQL_ADMIN
 ```
 
-This creates the `IdentityEvidence` database if it does not yet exist and applies `sql/001_schemas.sql`, `sql/002_report_views.sql`, and `sql/003_model.sql`.
+This creates the `TrailHound` database if it does not yet exist and applies `sql/001_schemas.sql`, `sql/002_report_views.sql`, and `sql/003_model.sql`.
 
 Next, create four distinct SQL or Windows logins so duties stay separated, and keep all credentials outside the repository:
 
@@ -48,13 +48,13 @@ Next, create four distinct SQL or Windows logins so duties stay separated, and k
 | --- | --- | --- |
 | Collector login | Insert and update on `inventory` and `health`; no delete rights | Collection tasks |
 | Export login | Read `inventory`; insert, update, and delete on `model` | `Export-IdentitySemanticModel.ps1` |
-| Gateway login | Member of `IdentityEvidenceGateway`; read `model` and `health` only | On-premises data gateway |
+| Gateway login | Member of `TrailHoundGateway`; read `model` and `health` only | On-premises data gateway |
 | Administrator | Schema install, retention cleanup, and login grants | Manual maintenance and retention |
 
 Once the gateway login exists, add it to the gateway role and register every `ScopeId` it is permitted to read in `model.GatewayScope`:
 
 ```sql
-ALTER ROLE IdentityEvidenceGateway ADD MEMBER [CONTOSO\pbi-gateway];
+ALTER ROLE TrailHoundGateway ADD MEMBER [CONTOSO\pbi-gateway];
 INSERT INTO model.GatewayScope (LoginName, ScopeId)
 VALUES (N'CONTOSO\pbi-gateway', N'contoso.local');
 ```
@@ -80,7 +80,7 @@ Grant and admin-consent these Microsoft Graph application permissions on the app
 Before enabling automated schedules, run a small scope by hand to verify LDAP connectivity, SQL writes, and model projection:
 
 ```powershell
-$env:IDENTITY_SQL = 'Server=sql01;Database=IdentityEvidence;Integrated Security=true;Encrypt=true'
+$env:IDENTITY_SQL = 'Server=sql01;Database=TrailHound;Integrated Security=true;Encrypt=true'
 pwsh -NoProfile -File .\src\Invoke-IdentityAudit.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local -Collectors User,Group,Membership
 pwsh -NoProfile -File .\src\Export-IdentitySemanticModel.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local
 ```
@@ -111,7 +111,7 @@ By default it listens locally on HTTP port `8088`. If administrators should view
 
 1. Install the on-premises data gateway on the dedicated gateway host and enable HTTPS mode so Azure Relay stays on TCP `443`.
 2. Register the gateway in a Power BI tenant accredited to hold PROTECTED evidence.
-3. Open `reports/IdentityEvidence.pbip` in Power BI Desktop and update the SQL Server host from `localhost` to your actual SQL Server instance before publishing.
+3. Open `reports/TrailHound.pbip` in Power BI Desktop and update the SQL Server host from `localhost` to your actual SQL Server instance before publishing.
 4. Publish the report, bind the dataset to the gateway, and configure a scheduled refresh after the daily export completes (avoid DirectQuery as the default).
 5. Double-check that the gateway's SQL login appears in `model.GatewayScope` for every `ScopeId` included in the refresh.
 

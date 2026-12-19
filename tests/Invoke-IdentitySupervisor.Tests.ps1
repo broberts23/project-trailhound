@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 BeforeAll {
@@ -107,7 +107,7 @@ Describe 'Invoke-IdentitySupervisor.ps1' {
     It 'raises event 4701 only for overdue collectors' {
         Should-Invoke Write-EventLog -Times 3 -Exactly
         Should-Invoke Write-EventLog -Times 1 -Exactly -ParameterFilter {
-            $LogName -eq 'Application' -and $Source -eq 'IdentityEvidence' -and $EventId -eq 4701 -and $EntryType -eq 'Warning' -and $Message -like 'Collector Late never finished inside its window.*'
+            $LogName -eq 'Application' -and $Source -eq 'TrailHound' -and $EventId -eq 4701 -and $EntryType -eq 'Warning' -and $Message -like 'Collector Late never finished inside its window.*'
         }
         Should-NotInvoke Write-EventLog -ParameterFilter { $Message -like '*Collector Disabled *' -or $Message -like '*Collector Fresh *' }
     }

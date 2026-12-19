@@ -1,13 +1,13 @@
--- Copyright 2026 Identity Evidence contributors
+-- Copyright 2026 TrailHound contributors
 -- SPDX-License-Identifier: Apache-2.0
 
-IF DB_ID(N'IdentityEvidence') IS NULL
+IF DB_ID(N'TrailHound') IS NULL
 BEGIN
-    CREATE DATABASE IdentityEvidence;
+    CREATE DATABASE TrailHound;
 END
 GO
 
-USE IdentityEvidence;
+USE TrailHound;
 GO
 
 IF SCHEMA_ID(N'inventory') IS NULL EXEC(N'CREATE SCHEMA inventory');

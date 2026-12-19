@@ -31,7 +31,7 @@ Running `src/Register-IdentityTasks.ps1` creates one Windows Scheduled Task per 
 
 `HostProtocol` ships disabled by default. Only enable it for an explicitly authorized list of hosts and pass `-ComputerName` on the task action. Likewise, `Register-IdentityTasks.ps1` does not automatically populate `-DomainController`, `-CaComputer`, or `-ComputerName`, so edit the generated tasks to supply target hosts for `DcProtocol`, `CaPosture`, `HostProtocol`, and `LocalGroup`.
 
-Alongside the collectors, the registration script installs `IdentityEvidence-Supervisor` to run every 15 minutes. That supervisor compares each collector's `LastSuccess` timestamp against `intervalHours` plus `graceMinutes` and sets `Overdue = 1` if a run never started or failed to finish on time.
+Alongside the collectors, the registration script installs `TrailHound-Supervisor` to run every 15 minutes. That supervisor compares each collector's `LastSuccess` timestamp against `intervalHours` plus `graceMinutes` and sets `Overdue = 1` if a run never started or failed to finish on time.
 
 ## Detecting failures and silent misses
 
@@ -40,7 +40,7 @@ Alongside the collectors, the registration script installs `IdentityEvidence-Sup
 | Collector throws an error | `inventory.Run.Status = 'failed'` and `health.Heartbeat.LastExitCode` |
 | Overlapping execution triggered | The second start is blocked by `sp_getapplock`, leaving the active run untouched |
 | Last success exceeds schedule plus grace | `health.Heartbeat.Overdue = 1` |
-| Event source missing for Windows Event Log alerts | Heartbeat is still updated; register the `IdentityEvidence` Application log source if event forwarding is required |
+| Event source missing for Windows Event Log alerts | Heartbeat is still updated; register the `TrailHound` Application log source if event forwarding is required |
 
 ## Health site
 
@@ -48,7 +48,7 @@ Alongside the collectors, the registration script installs `IdentityEvidence-Sup
 
 ## OpenTelemetry export
 
-`src/Send-IdentityTelemetry.ps1` reads `health.Heartbeat` and posts OTLP log records to `http://127.0.0.1:4318/v1/logs`, where `config/otel-collector.yaml` batches and writes them to `output/identity-evidence.jsonl`. If the local OpenTelemetry collector is unreachable, the script preserves the payload in `output/telemetry-fallback.jsonl` before raising an error. Cloud sinks such as Azure Monitor or CloudWatch stay disabled unless you add their exporter configuration and update the proxy allow list in [Deployment](DEPLOYMENT.md).
+`src/Send-IdentityTelemetry.ps1` reads `health.Heartbeat` and posts OTLP log records to `http://127.0.0.1:4318/v1/logs`, where `config/otel-collector.yaml` batches and writes them to `output/trailhound.jsonl`. If the local OpenTelemetry collector is unreachable, the script preserves the payload in `output/telemetry-fallback.jsonl` before raising an error. Cloud sinks such as Azure Monitor or CloudWatch stay disabled unless you add their exporter configuration and update the proxy allow list in [Deployment](DEPLOYMENT.md).
 
 ## Retention
 

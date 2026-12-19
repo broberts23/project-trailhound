@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 #Requires -Version 7.6
 
@@ -30,10 +30,10 @@ foreach ($item in @($schedule.collectors)) {
     else {
         throw "Unsupported schedule hint '$hint' for $($item.name)."
     }
-    Register-ScheduledTask -TaskName "IdentityEvidence-$($item.name)" -Action $action -Trigger $trigger -User $Account -Force | Out-Null
+    Register-ScheduledTask -TaskName "TrailHound-$($item.name)" -Action $action -Trigger $trigger -User $Account -Force | Out-Null
 }
 
 $watch = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$supervisor`" -ConnectionString `"$ConnectionString`""
 $watchTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)
-Register-ScheduledTask -TaskName 'IdentityEvidence-Supervisor' -Action $watch -Trigger $watchTrigger -User $Account -Force | Out-Null
+Register-ScheduledTask -TaskName 'TrailHound-Supervisor' -Action $watch -Trigger $watchTrigger -User $Account -Force | Out-Null
 Write-Output 'Scheduled tasks registered from schedule/collectors.json.'

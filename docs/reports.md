@@ -1,12 +1,12 @@
 # Reports
 
-Power BI connects to SQL Server through the on-premises data gateway using the project in `reports/IdentityEvidence.pbip`. Out of the box, the semantic model points at `localhost` and imports three core views (`Collection quality`, `AD hygiene`, and `Evidence`), so update the SQL Server host name before publishing to the Power BI service. All remaining report views are already created by `sql/002_report_views.sql` and indexed in `reports/pages.json`.
+Power BI connects to SQL Server through the on-premises data gateway using the project in `reports/TrailHound.pbip`. Out of the box, the semantic model points at `localhost` and imports three core views (`Collection quality`, `AD hygiene`, and `Evidence`), so update the SQL Server host name before publishing to the Power BI service. All remaining report views are already created by `sql/002_report_views.sql` and indexed in `reports/pages.json`.
 
 The report mockups shown below use fictional numbers to illustrate page layout and do not represent a real domain.
 
 ## Views and pages
 
-| Page | SQL view | Bound in `IdentityEvidence.pbip` |
+| Page | SQL view | Bound in `TrailHound.pbip` |
 | --- | --- | --- |
 | Collection quality | `model.vw_CollectionQuality` | Yes |
 | AD hygiene | `model.vw_AdHygiene` | Yes |
@@ -28,7 +28,7 @@ flowchart LR
   views["model views"]
   gateway["On-premises data gateway"]
   dataset["Power BI dataset"]
-  report["IdentityEvidence report"]
+  report["TrailHound report"]
   views --> gateway --> dataset --> report
 ```
 

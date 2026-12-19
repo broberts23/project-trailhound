@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 #Requires -Version 7.6
 
@@ -46,7 +46,7 @@ SELECT LastSuccess FROM health.Heartbeat WHERE Collector = @Collector
         else { $detail = "Last success $last." }
     }
     if ($overdue) {
-        Write-EventLog -LogName Application -Source IdentityEvidence -EventId 4701 -EntryType Warning -Message "Collector $($item.name) never finished inside its window. $detail" -ErrorAction SilentlyContinue
+        Write-EventLog -LogName Application -Source TrailHound -EventId 4701 -EntryType Warning -Message "Collector $($item.name) never finished inside its window. $detail" -ErrorAction SilentlyContinue
     }
     Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
 MERGE health.Heartbeat AS target

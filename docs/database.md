@@ -1,6 +1,6 @@
 # Database
 
-All state lives in a single SQL Server database named `IdentityEvidence`. Running `src/Install-IdentityDatabase.ps1` creates the database if needed and applies the schema, view, and security scripts from `sql/`.
+All state lives in a single SQL Server database named `TrailHound`. Running `src/Install-IdentityDatabase.ps1` creates the database if needed and applies the schema, view, and security scripts from `sql/`.
 
 ```mermaid
 flowchart TB
@@ -85,4 +85,4 @@ Splitting SQL permissions across four logins ensures neither the collection host
 | Gateway | Read `model` and `health`, filtered to scopes present in `model.GatewayScope` |
 | Administrator | Schema deployment, retention deletes, and login/role management |
 
-Note that `sql/003_model.sql` creates the `IdentityEvidenceGateway` role and the row-level security policies, while creating the underlying Windows or SQL logins and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).
+Note that `sql/003_model.sql` creates the `TrailHoundGateway` role and the row-level security policies, while creating the underlying Windows or SQL logins and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).

@@ -1,6 +1,6 @@
--- Copyright 2026 Identity Evidence contributors
+-- Copyright 2026 TrailHound contributors
 -- SPDX-License-Identifier: Apache-2.0
-USE IdentityEvidence;
+USE TrailHound;
 GO
 
 IF OBJECT_ID(N'model.FactRoleAssignment', N'U') IS NULL
@@ -66,12 +66,12 @@ RETURN
        );
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'IdentityEvidenceGateway')
-    CREATE ROLE IdentityEvidenceGateway;
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundGateway')
+    CREATE ROLE TrailHoundGateway;
 GO
 
-GRANT SELECT ON SCHEMA::model TO IdentityEvidenceGateway;
-GRANT SELECT ON SCHEMA::health TO IdentityEvidenceGateway;
+GRANT SELECT ON SCHEMA::model TO TrailHoundGateway;
+GRANT SELECT ON SCHEMA::health TO TrailHoundGateway;
 GO
 
 DECLARE @tables TABLE (Name sysname);

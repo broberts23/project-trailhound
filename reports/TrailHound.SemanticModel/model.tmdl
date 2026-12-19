@@ -16,7 +16,7 @@ table CollectionQuality
 		mode: import
 		source =
 			let
-				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Source = Sql.Database("localhost", "TrailHound"),
 				Data = Source{[Schema="model", Item="vw_CollectionQuality"]}[Data]
 			in
 				Data
@@ -38,7 +38,7 @@ table AdHygiene
 		mode: import
 		source =
 			let
-				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Source = Sql.Database("localhost", "TrailHound"),
 				Data = Source{[Schema="model", Item="vw_AdHygiene"]}[Data]
 			in
 				Data
@@ -60,7 +60,7 @@ table Evidence
 		mode: import
 		source =
 			let
-				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Source = Sql.Database("localhost", "TrailHound"),
 				Data = Source{[Schema="model", Item="vw_Evidence"]}[Data]
 			in
 				Data

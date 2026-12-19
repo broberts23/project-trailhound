@@ -1,6 +1,8 @@
-# Identity Evidence Wiki
+# TrailHound Wiki
 
-This wiki explains how Identity Evidence works end to end, from the PowerShell collectors and the SQL Server database through to the Power BI semantic model and daily operations. It is written for teams deploying and operating the tool inside a network-connected PROTECTED environment.
+This wiki explains how TrailHound works end to end, from the PowerShell collectors and the SQL Server database through to the Power BI semantic model and daily operations. It is written for teams deploying and operating the pipeline inside a network-connected PROTECTED environment.
+
+TrailHound is a derivative of [BloodHound Community Edition](https://github.com/SpecterOps/BloodHound), adapting BloodHound's object model and SharpHound/AzureHound collection methods to a relational SQL store rather than an attack-path graph; see [Sources](SOURCES.md) and [NOTICE](../NOTICE) for upstream commits and attribution.
 
 | Page | Summary |
 | --- | --- |

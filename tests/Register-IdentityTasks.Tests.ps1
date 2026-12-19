@@ -1,4 +1,4 @@
-# Copyright 2026 Identity Evidence contributors
+# Copyright 2026 TrailHound contributors
 # SPDX-License-Identifier: Apache-2.0
 
 BeforeAll {
@@ -28,54 +28,54 @@ Describe 'Register-IdentityTasks.ps1' {
 
     Context 'with the shipped schedule' {
         BeforeEach {
-            $script:Output = & $script:Register -ConnectionString 'Server=sql01;Database=IdentityEvidence' -Scope 'contoso.local'
+            $script:Output = & $script:Register -ConnectionString 'Server=sql01;Database=TrailHound' -Scope 'contoso.local'
         }
 
         It 'registers one task per enabled collector plus the supervisor' {
             $enabled = @($script:Schedule.collectors | Where-Object enabled).Count
             Should-Invoke Register-ScheduledTask -Times ($enabled + 1) -Exactly
-            Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'IdentityEvidence-Supervisor' }
+            Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'TrailHound-Supervisor' }
             $script:Output | Should-Be 'Scheduled tasks registered from schedule/collectors.json.'
         }
 
         It 'skips disabled collectors' {
             foreach ($name in @($script:Schedule.collectors | Where-Object { -not $_.enabled } | ForEach-Object name)) {
-                Should-NotInvoke Register-ScheduledTask -ParameterFilter { $TaskName -eq "IdentityEvidence-$name" }
+                Should-NotInvoke Register-ScheduledTask -ParameterFilter { $TaskName -eq "TrailHound-$name" }
             }
         }
 
         It 'runs the audit script for exactly one collector per task' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq 'IdentityEvidence-User' -and
+                $TaskName -eq 'TrailHound-User' -and
                 $Action.Execute -eq 'pwsh.exe' -and
-                $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -ConnectionString `"Server=sql01;Database=IdentityEvidence`" -Scope `"contoso.local`" -Collectors User" -and
+                $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -ConnectionString `"Server=sql01;Database=TrailHound`" -Scope `"contoso.local`" -Collectors User" -and
                 $User -eq 'NT AUTHORITY\SYSTEM' -and $Force
             }
         }
 
         It 'maps a daily hint to a daily trigger' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq 'IdentityEvidence-User' -and $Trigger.Daily -and $Trigger.At.TimeOfDay -eq [timespan]'02:00'
+                $TaskName -eq 'TrailHound-User' -and $Trigger.Daily -and $Trigger.At.TimeOfDay -eq [timespan]'02:00'
             }
         }
 
         It 'maps a weekly hint to a weekly trigger on the named day' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq 'IdentityEvidence-Acl' -and $Trigger.Weekly -and @($Trigger.DaysOfWeek) -contains [System.DayOfWeek]::Sunday -and $Trigger.At.TimeOfDay -eq [timespan]'01:00'
+                $TaskName -eq 'TrailHound-Acl' -and $Trigger.Weekly -and @($Trigger.DaysOfWeek) -contains [System.DayOfWeek]::Sunday -and $Trigger.At.TimeOfDay -eq [timespan]'01:00'
             }
         }
 
         It 'maps an hourly hint to a repeating trigger starting on the next hour' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq 'IdentityEvidence-PimActivation' -and $Trigger.Once -and $Trigger.RepetitionInterval -eq [timespan]::FromHours(1) -and
+                $TaskName -eq 'TrailHound-PimActivation' -and $Trigger.Once -and $Trigger.RepetitionInterval -eq [timespan]::FromHours(1) -and
                 $Trigger.At.Minute -eq 0 -and $Trigger.At -gt (Get-Date).AddHours(-1)
             }
         }
 
         It 'runs the supervisor every 15 minutes' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskName -eq 'IdentityEvidence-Supervisor' -and $Trigger.RepetitionInterval -eq [timespan]::FromMinutes(15) -and
-                $Action.Arguments -like '*Invoke-IdentitySupervisor.ps1" -ConnectionString "Server=sql01;Database=IdentityEvidence"'
+                $TaskName -eq 'TrailHound-Supervisor' -and $Trigger.RepetitionInterval -eq [timespan]::FromMinutes(15) -and
+                $Action.Arguments -like '*Invoke-IdentitySupervisor.ps1" -ConnectionString "Server=sql01;Database=TrailHound"'
             }
         }
     }
