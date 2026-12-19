@@ -78,11 +78,11 @@ Operational monitoring stays decoupled from identity data in the `health` schema
 
 Splitting SQL permissions across four logins ensures neither the collection host nor the Power BI gateway holds excess rights.
 
-| Login | Permitted actions |
-| --- | --- |
-| Collector | Insert runs and documents, advance `CurrentSnapshot`, and update `Heartbeat`; cannot delete history |
-| Export | Read `inventory` and replace `model` rows for a target scope |
-| Gateway | Read `model` and `health`, filtered to scopes present in `model.GatewayScope` |
-| Administrator | Schema deployment, retention deletes, and login/role management |
+| Login | Database role | Permitted actions |
+| --- | --- | --- |
+| Collector | `TrailHoundCollector` | Insert runs and documents, advance `CurrentSnapshot`, and update `Heartbeat` and `Schedule`; `DELETE` on `inventory` and `health` is denied |
+| Export | `TrailHoundExport` | Read `inventory` and replace `model` rows for any scope; row-level security lets this role through |
+| Gateway | `TrailHoundGateway` | Read `model` and `health`, filtered to scopes present in `model.GatewayScope` |
+| Administrator | `db_owner` | Schema deployment, retention deletes, and login/role management |
 
-Note that `sql/003_model.sql` creates the `TrailHoundGateway` role and the row-level security policies, while creating the underlying Windows or SQL logins and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).
+`sql/003_model.sql` creates the three roles, their schema grants, and the row-level security policies. Creating the Windows or SQL logins, adding them to the roles, and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).

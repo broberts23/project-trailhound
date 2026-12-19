@@ -180,6 +180,14 @@ Describe 'Entra collectors' {
             @($app.Properties.passwordCredentials.longLived) | Should-BeCollection @($true, $false, $true)
         }
 
+        It 'stores credential windows as round-trip UTC timestamps whatever the host culture' {
+            $app = $script:Rows | Where-Object { $_.Kind -eq 'Application' -and $_.ObjectId -eq '0d8c2b5e-7f1a-4c3d-9e8f-1a2b3c4d5e6f' }
+            $first = $app.Properties.passwordCredentials[0]
+            $first.startDateTime | Should-Be '2024-01-01T00:00:00.0000000Z'
+            $first.endDateTime | Should-Be '2026-01-01T00:00:00.0000000Z'
+            $app.Properties.passwordCredentials[2].endDateTime | Should-BeNull
+        }
+
         It 'keeps expanded federated identity credentials' {
             $app = $script:Rows | Where-Object { $_.Kind -eq 'Application' -and $_.ObjectId -eq '0d8c2b5e-7f1a-4c3d-9e8f-1a2b3c4d5e6f' }
             $app.Properties.federatedIdentityCredentials.Count | Should-Be 1
@@ -272,8 +280,8 @@ Describe 'Entra collectors' {
             $rows = @(Get-EntraPimActivationInventory)
             $rows.Count | Should-Be 2
             $rows[0].Properties.principalId | Should-Be '6be4b305-b75e-4efc-bfcc-31bd3b53a5f8'
-            $rows[0].Properties.startDateTime | Should-Be ''
-            $rows[0].Properties.endDateTime | Should-Be ''
+            $rows[0].Properties.startDateTime | Should-BeNull
+            $rows[0].Properties.endDateTime | Should-BeNull
         }
     }
 

@@ -29,6 +29,41 @@ function New-IdentitySqlConnection {
     [Microsoft.Data.SqlClient.SqlConnection]::new($ConnectionString)
 }
 
+function New-IdentityConnectionString {
+    param([Parameter(Mandatory)][string]$SqlServer, [string]$Database = 'TrailHound')
+    $builder = [System.Data.Common.DbConnectionStringBuilder]::new()
+    $builder['Server'] = $SqlServer
+    $builder['Database'] = $Database
+    $builder['Integrated Security'] = 'true'
+    $builder['Encrypt'] = 'true'
+    $builder.ConnectionString
+}
+
+function Invoke-IdentitySqlCommand {
+    param(
+        [Parameter(Mandatory)]$Connection,
+        [Parameter(Mandatory)][string]$Query,
+        [hashtable]$Parameters = @{}
+    )
+    $command = $Connection.CreateCommand()
+    $command.CommandText = $Query
+    foreach ($key in $Parameters.Keys) {
+        $value = $Parameters[$key]
+        if ($null -eq $value) { $value = [DBNull]::Value }
+        $null = $command.Parameters.AddWithValue($key, $value)
+    }
+    $first = ($Query -replace '(?s)/\*.*?\*/', '' -replace '(?m)^\s*--.*$', '').TrimStart()
+    if ($first -match '^(INSERT|UPDATE|MERGE|DELETE)\b') {
+        $null = $command.ExecuteNonQuery()
+        return $null
+    }
+    $table = [System.Data.DataTable]::new()
+    $reader = $command.ExecuteReader()
+    $table.Load($reader)
+    $reader.Close()
+    , $table
+}
+
 function Invoke-IdentitySql {
     param(
         [Parameter(Mandatory)][string]$ConnectionString,
@@ -38,23 +73,7 @@ function Invoke-IdentitySql {
     $connection = New-IdentitySqlConnection -ConnectionString $ConnectionString
     $connection.Open()
     try {
-        $command = $connection.CreateCommand()
-        $command.CommandText = $Query
-        foreach ($key in $Parameters.Keys) {
-            $value = $Parameters[$key]
-            if ($null -eq $value) { $value = [DBNull]::Value }
-            $null = $command.Parameters.AddWithValue($key, $value)
-        }
-        $first = ($Query -replace '(?s)/\*.*?\*/', '' -replace '(?m)^\s*--.*$', '').TrimStart()
-        if ($first -match '^(INSERT|UPDATE|MERGE|DELETE)\b') {
-            $null = $command.ExecuteNonQuery()
-            return $null
-        }
-        $table = [System.Data.DataTable]::new()
-        $reader = $command.ExecuteReader()
-        $table.Load($reader)
-        $reader.Close()
-        , $table
+        Invoke-IdentitySqlCommand -Connection $connection -Query $Query -Parameters $Parameters
     }
     finally {
         $connection.Close()
@@ -71,8 +90,35 @@ DECLARE @result int;
 EXEC @result = sp_getapplock @Resource = @Collector, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0;
 SELECT @result AS LockResult;
 "@
-    $table = Invoke-IdentitySql -ConnectionString $ConnectionString -Query $query -Parameters @{ '@Collector' = "identity:$Collector" }
-    [int]$table.Rows[0].LockResult -ge 0
+    $connection = New-IdentitySqlConnection -ConnectionString $ConnectionString
+    $connection.Open()
+    try {
+        $table = Invoke-IdentitySqlCommand -Connection $connection -Query $query -Parameters @{ '@Collector' = "identity:$Collector" }
+    }
+    catch {
+        $connection.Close()
+        throw
+    }
+    if ([int]$table.Rows[0].LockResult -ge 0) { return $connection }
+    $connection.Close()
+}
+
+function Unlock-IdentityCollector {
+    param(
+        [Parameter(Mandatory)]$Connection,
+        [Parameter(Mandatory)][string]$Collector
+    )
+    $query = @"
+DECLARE @result int;
+EXEC @result = sp_releaseapplock @Resource = @Collector, @LockOwner = 'Session';
+SELECT @result AS ReleaseResult;
+"@
+    try {
+        Invoke-IdentitySqlCommand -Connection $Connection -Query $query -Parameters @{ '@Collector' = "identity:$Collector" } | Out-Null
+    }
+    finally {
+        $Connection.Close()
+    }
 }
 
 function Start-IdentityRun {
@@ -177,24 +223,30 @@ WHEN NOT MATCHED THEN INSERT (ScopeId, Kind, RunId) VALUES (source.ScopeId, sour
 "@ -Parameters @{ '@ScopeId' = $ScopeId; '@Kind' = $Kind; '@RunId' = $RunId } | Out-Null
 }
 
+function Resolve-LdapServer {
+    param([string]$Server)
+    if ($Server) { return $Server }
+    [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain().FindDomainController().Name
+}
+
+function New-LdapDirectoryEntry {
+    param([string]$Server, [string]$DistinguishedName)
+    $path = "LDAP://$(Resolve-LdapServer -Server $Server):636"
+    if ($DistinguishedName) { $path += "/$DistinguishedName" }
+    [System.DirectoryServices.DirectoryEntry]::new($path, [NullString]::Value, [NullString]::Value, [System.DirectoryServices.AuthenticationTypes]'Secure, SecureSocketsLayer')
+}
+
 function Get-LdapSearcher {
     param(
         [Parameter(Mandatory)][string]$Filter,
         [string]$SearchBase,
         [string]$Server,
-        [switch]$UseSsl
+        [System.DirectoryServices.SearchScope]$SearchScope = 'Subtree'
     )
-    $ldapPath = if ($Server) {
-        $port = if ($UseSsl) { 636 } else { 389 }
-        if ($SearchBase) { "LDAP://${Server}:$port/$SearchBase" } else { "LDAP://${Server}:$port" }
-    }
-    elseif ($SearchBase) { "LDAP://$SearchBase" }
-    else { 'LDAP://RootDSE' }
-    $entry = [System.DirectoryServices.DirectoryEntry]::new($ldapPath)
-    $searcher = [System.DirectoryServices.DirectorySearcher]::new($entry)
+    $searcher = [System.DirectoryServices.DirectorySearcher]::new((New-LdapDirectoryEntry -Server $Server -DistinguishedName $SearchBase))
     $searcher.Filter = $Filter
     $searcher.PageSize = 500
-    $searcher.SearchScope = [System.DirectoryServices.SearchScope]::Subtree
+    $searcher.SearchScope = $SearchScope
     $searcher
 }
 
@@ -203,21 +255,21 @@ function Invoke-LdapSearch {
         [Parameter(Mandatory)][string]$Filter,
         [string]$SearchBase,
         [string]$Server,
-        [switch]$UseSsl,
         [string[]]$PropertiesToLoad = @(),
         [string]$SecurityMasks = 'None',
+        [System.DirectoryServices.SearchScope]$SearchScope = 'Subtree',
         [switch]$First
     )
-    $searcher = Get-LdapSearcher -Filter $Filter -SearchBase $SearchBase -Server $Server -UseSsl:$UseSsl
+    $searcher = Get-LdapSearcher -Filter $Filter -SearchBase $SearchBase -Server $Server -SearchScope $SearchScope
     foreach ($name in $PropertiesToLoad) { $null = $searcher.PropertiesToLoad.Add($name) }
     $searcher.SecurityMasks = $SecurityMasks
     if ($First) { $searcher.FindOne() } else { $searcher.FindAll() }
 }
 
 function Get-RootDseAttribute {
-    param([Parameter(Mandatory)][string]$Name)
-    $root = [ADSI]'LDAP://RootDSE'
-    [string]$root.$Name
+    param([Parameter(Mandatory)][string]$Name, [string]$Server)
+    $root = New-LdapDirectoryEntry -Server $Server -DistinguishedName 'RootDSE'
+    [string]$root.Properties[$Name].Value
 }
 
 function Get-OptionalProperty {
@@ -233,6 +285,13 @@ function ConvertTo-FileTimeUtc {
     try { [DateTime]::FromFileTimeUtc([int64]$Value).ToString('o') } catch { $null }
 }
 
+function ConvertTo-UtcTimestamp {
+    param($Value)
+    if ($null -eq $Value -or [string]$Value -eq '') { return $null }
+    if ($Value -isnot [datetime]) { $Value = [datetime]::Parse([string]$Value, [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind) }
+    $Value.ToUniversalTime().ToString('o')
+}
+
 function Get-LdapProperty {
     param($Result, [string]$Name)
     if (-not $Result.Properties.Contains($Name)) { return }
@@ -240,6 +299,26 @@ function Get-LdapProperty {
     if ($values.Count -eq 0) { return }
     if ($values.Count -eq 1) { return , $values[0] }
     @($values)
+}
+
+function Get-LdapRangedValues {
+    param($Result, [Parameter(Mandatory)][string]$Name, [string]$Server)
+    $attribute = $Result.Properties.PropertyNames | Where-Object { $_ -like "$Name;range=*" } | Select-Object -First 1
+    if (-not $attribute) {
+        if ($Result.Properties.Contains($Name)) { return , @($Result.Properties[$Name]) }
+        return , @()
+    }
+    $dn = Get-LdapProperty $Result 'distinguishedName'
+    $values = [System.Collections.Generic.List[object]]::new()
+    $page = $Result
+    while ($attribute) {
+        foreach ($value in $page.Properties[$attribute]) { $values.Add($value) }
+        if ($attribute -notmatch ';range=\d+-(\d+)$') { break }
+        $next = [int]$Matches[1] + 1
+        $page = Invoke-LdapSearch -Filter '(objectClass=*)' -SearchBase $dn -Server $Server -SearchScope Base -PropertiesToLoad "$Name;range=$next-*" -First
+        $attribute = $page.Properties.PropertyNames | Where-Object { $_ -like "$Name;range=*" } | Select-Object -First 1
+    }
+    , $values.ToArray()
 }
 
 function ConvertFrom-LdapSid {

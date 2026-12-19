@@ -52,6 +52,17 @@ CREATE TABLE model.GatewayScope (
 );
 GO
 
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundExport')
+    CREATE ROLE TrailHoundExport;
+GO
+
+DECLARE @dropPolicies nvarchar(max) = N'';
+SELECT @dropPolicies += N'DROP SECURITY POLICY model.' + QUOTENAME(name) + N';'
+FROM sys.security_policies
+WHERE schema_id = SCHEMA_ID(N'model') AND name LIKE N'ScopePolicy[_]%';
+EXEC sys.sp_executesql @dropPolicies;
+GO
+
 CREATE OR ALTER FUNCTION model.fn_scope (@ScopeId nvarchar(256))
 RETURNS TABLE
 WITH SCHEMABINDING
@@ -59,6 +70,7 @@ AS
 RETURN
     SELECT 1 AS allowed
     WHERE IS_ROLEMEMBER(N'db_owner') = 1
+       OR IS_ROLEMEMBER(N'TrailHoundExport') = 1
        OR EXISTS (
             SELECT 1
             FROM model.GatewayScope
@@ -72,6 +84,21 @@ GO
 
 GRANT SELECT ON SCHEMA::model TO TrailHoundGateway;
 GRANT SELECT ON SCHEMA::health TO TrailHoundGateway;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundCollector')
+    CREATE ROLE TrailHoundCollector;
+GO
+
+-- MERGE into inventory.CurrentSnapshot and health.* needs SELECT alongside INSERT and UPDATE.
+GRANT SELECT, INSERT, UPDATE ON SCHEMA::inventory TO TrailHoundCollector;
+GRANT SELECT, INSERT, UPDATE ON SCHEMA::health TO TrailHoundCollector;
+DENY DELETE ON SCHEMA::inventory TO TrailHoundCollector;
+DENY DELETE ON SCHEMA::health TO TrailHoundCollector;
+GO
+
+GRANT SELECT ON SCHEMA::inventory TO TrailHoundExport;
+GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::model TO TrailHoundExport;
 GO
 
 DECLARE @tables TABLE (Name sysname);

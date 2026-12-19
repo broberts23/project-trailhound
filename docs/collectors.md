@@ -22,6 +22,8 @@ flowchart TB
 
 Collectors span five collection surfaces: LDAPS directory reads, SYSVOL policy inspection, remote PowerShell registry checks, Microsoft Graph, and Azure Resource Manager.
 
+Every directory read, including the RootDSE lookup that supplies the naming contexts, binds to TCP 636 with SSL and never falls back to 389. Pass `-Server` to pin a domain controller, which is also how you collect another domain or forest. Without it, the collector asks the DC locator for a domain controller in the collection host's own domain.
+
 | Name | Function | Reads | Document kinds |
 | --- | --- | --- | --- |
 | `Domain` | `Get-AdDomainInventory` | Domain object and trusted domains | `Domain`, `Trust` |

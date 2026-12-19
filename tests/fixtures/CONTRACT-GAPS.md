@@ -72,4 +72,4 @@ Scrub tenant-specific identifiers, then replace the schema-derived files.
 
 ### Role assignments across scopes
 
-Listing role assignments at a management group and at a subscription without `$filter=atScope()` may return inherited assignments at both levels. The documentation describes the filter but shows no example of the duplicate, so the tests don't assert deduplication. To close it, assign a role at a management group, list assignments at a child subscription with and without `atScope()`, and record both responses.
+The collector lists each management group and subscription with `$filter=atScope()`, which the REST reference describes as returning assignments "at or above the scope". An assignment made at a management group can therefore come back again at every child subscription, so the collector keeps the first row for each assignment `id`, and the tests feed it the same assignment at two scopes. The documentation still shows no recorded response for an inherited assignment. To close the gap, assign a role at a management group, list assignments at a child subscription with `atScope()`, and record the response.

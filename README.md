@@ -25,8 +25,8 @@ Start with the [wiki index](docs/README.md) or jump straight to the guide you ne
 Deploy the SQL Server database with `src/Install-IdentityDatabase.ps1`, then run an initial single-domain collection and model export under a read-only directory account:
 
 ```powershell
-pwsh -NoProfile -File ./src/Invoke-IdentityAudit.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local -Collectors User,Group,Membership
-pwsh -NoProfile -File ./src/Export-IdentitySemanticModel.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local
+pwsh -NoProfile -File ./src/Invoke-IdentityAudit.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Collectors User,Group,Membership
+pwsh -NoProfile -File ./src/Export-IdentitySemanticModel.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local
 ```
 
 Scheduled collectors run as a group managed service account from an offline-imported, signed package. A 15-minute supervisor task checks heartbeats and raises local alerts whenever a collector fails or misses its schedule, backed by a standalone health site that has no dependency on Power BI.

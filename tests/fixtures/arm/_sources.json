@@ -29,7 +29,7 @@
     "section": "responses.200.body (operation RoleAssignments_ListForScope, title 'List role assignments for scope')",
     "apiVersion": "2022-04-01",
     "verbatim": true,
-    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. Example request scope parameter: subscriptions/a925f2f7-5c63-4b7b-8799-25a5f97bc3b2."
+    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. Example request scope parameter: subscriptions/a925f2f7-5c63-4b7b-8799-25a5f97bc3b2. Filter semantics from https://learn.microsoft.com/en-us/rest/api/authorization/role-assignments/list-for-scope?view=rest-authorization-2022-04-01 (URI Parameters, $filter): 'Use $filter=atScope() to return all role assignments at or above the scope.' Inherited assignments therefore repeat at child scopes, so the collector de-duplicates on id."
   },
   {
     "file": "resource-groups-list.schema-derived.json",

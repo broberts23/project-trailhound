@@ -23,6 +23,15 @@ Describe 'Invoke-IdentityRetention.ps1' {
         Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter { $Parameters['@Days'] -eq $Days -and $ConnectionString -eq 'Server=sql01' }
     }
 
+    It 'connects with integrated authentication when given -SqlServer' {
+        & $script:Retention -SqlServer 'sql01' -Database 'TrailHoundTest' | Out-Null
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql01;Database=TrailHoundTest;Integrated Security=true;Encrypt=true' }
+    }
+
+    It 'refuses -SqlServer together with -ConnectionString' {
+        { & $script:Retention -ConnectionString 'Server=sql01' -SqlServer 'sql01' } | Should-Throw -ExceptionMessage '*Parameter set cannot be resolved*'
+    }
+
     It 'never deletes documents or runs referenced by the current snapshot' {
         & $script:Retention -ConnectionString 'Server=sql01' | Out-Null
         Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {

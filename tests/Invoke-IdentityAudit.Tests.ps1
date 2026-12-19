@@ -8,15 +8,19 @@ BeforeAll {
     . (Join-Path $script:SourceRoot 'Collectors.ps1')
     $TestState.Audit = Join-Path $script:SourceRoot 'Invoke-IdentityAudit.ps1'
     $TestState.RunId = [guid]'6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
+    $TestState.Lock = [pscustomobject]@{ Name = 'lock-connection' }
+    $TestState.Events = [System.Collections.Generic.List[string]]::new()
 }
 
 Describe 'Invoke-IdentityAudit.ps1' {
     BeforeEach {
-        Mock Lock-IdentityCollector { $true }
+        Mock Lock-IdentityCollector { $TestState.Lock }
+        Mock Unlock-IdentityCollector { $TestState.Events.Add("unlock:$Collector") }
         Mock Start-IdentityRun { $TestState.RunId }
         Mock Write-IdentityDocument { }
         Mock Publish-IdentitySnapshot { }
-        Mock Complete-IdentityRun { }
+        Mock Complete-IdentityRun { $TestState.Events.Add('complete') }
+        $TestState.Events.Clear()
     }
 
     It 'writes each item, publishes each kind once, and completes with the object count' {
@@ -82,6 +86,10 @@ Describe 'Invoke-IdentityAudit.ps1' {
             Function       = 'Get-AdMembershipInventory'
             ExpectedSource = 'adds' 
         }
+        @{ Collector       = 'HybridLink'
+            Function       = 'Get-HybridLinkInventory'
+            ExpectedSource = 'entra' 
+        }
         @{ Collector       = 'GppPassword'
             Function       = 'Get-GppPasswordPresence'
             ExpectedSource = 'adds' 
@@ -137,7 +145,7 @@ Describe 'Invoke-IdentityAudit.ps1' {
     }
 
     It 'skips a collector whose lock is held and reports it' {
-        Mock Lock-IdentityCollector { $false }
+        Mock Lock-IdentityCollector { }
         Mock Get-AdPrincipalInventory { }
         & $TestState.Audit -ConnectionString 'Server=sql01' -Scope 'contoso.local' -Collectors User -ErrorVariable failures -ErrorAction SilentlyContinue
         @($failures).Count | Should-Be 1
@@ -145,6 +153,7 @@ Describe 'Invoke-IdentityAudit.ps1' {
         Should-NotInvoke Start-IdentityRun
         Should-NotInvoke Get-AdPrincipalInventory
         Should-NotInvoke Complete-IdentityRun
+        Should-NotInvoke Unlock-IdentityCollector
     }
 
     It 'records a failed run when the collector throws' {
@@ -169,6 +178,27 @@ Describe 'Invoke-IdentityAudit.ps1' {
         Should-Invoke Lock-IdentityCollector -Times 1 -Exactly -ParameterFilter { $Collector -eq 'Membership' }
         Should-Invoke Complete-IdentityRun -Times 2 -Exactly
         Should-Invoke Publish-IdentitySnapshot -Times 1 -Exactly -ParameterFilter { $Kind -eq 'Membership' }
+    }
+
+    It 'releases the lock on the locking connection after completing the run' {
+        Mock Get-AdPrincipalInventory { }
+        & $TestState.Audit -ConnectionString 'Server=sql01' -Scope 'contoso.local' -Collectors User
+        Should-Invoke Unlock-IdentityCollector -Times 1 -Exactly -ParameterFilter { [object]::ReferenceEquals($Connection, $TestState.Lock) -and $Collector -eq 'User' }
+        Should-BeCollection -Expected @('complete', 'unlock:User') -Actual @($TestState.Events)
+    }
+
+    It 'releases the lock when the run cannot be recorded' {
+        Mock Start-IdentityRun { throw 'Cannot insert into inventory.Run.' }
+        { & $TestState.Audit -ConnectionString 'Server=sql01' -Scope 'contoso.local' -Collectors User } | Should-Throw -ExceptionMessage 'Cannot insert into inventory.Run.'
+        Should-Invoke Unlock-IdentityCollector -Times 1 -Exactly -ParameterFilter { $Collector -eq 'User' }
+    }
+
+    It 'splits comma-joined collector and target lists passed by a scheduled task' {
+        Mock Get-AdPrincipalInventory { }
+        Mock Get-LocalPrivilegedGroupInventory { }
+        & $TestState.Audit -ConnectionString 'Server=sql01' -Scope 'contoso.local' -Collectors 'User,LocalGroup' -ComputerName 'ws01,srv01'
+        Should-Invoke Lock-IdentityCollector -Times 1 -Exactly -ParameterFilter { $Collector -eq 'User' }
+        Should-Invoke Get-LocalPrivilegedGroupInventory -Times 1 -Exactly -ParameterFilter { (@($ComputerName) -join '|') -eq 'ws01|srv01' }
     }
 
     It 'rejects an unknown collector before taking any lock' {

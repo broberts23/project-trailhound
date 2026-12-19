@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 #Requires -Version 7.6
 
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'ConnectionString')]
 param(
-    [Parameter(Mandatory)][string]$ConnectionString,
+    [Parameter(Mandatory, ParameterSetName = 'ConnectionString')][string]$ConnectionString,
+    [Parameter(Mandatory, ParameterSetName = 'Integrated')][string]$SqlServer,
+    [Parameter(ParameterSetName = 'Integrated')][string]$Database = 'TrailHound',
     [string]$Prefix = 'http://localhost:8088/'
 )
 
 Set-StrictMode -Version 3.0
 . (Join-Path $PSScriptRoot 'Common.ps1')
+if ($PSCmdlet.ParameterSetName -eq 'Integrated') { $ConnectionString = New-IdentityConnectionString -SqlServer $SqlServer -Database $Database }
 
 $listener = New-IdentityHealthListener -Prefix $Prefix
 Write-Output "Health site listening on $Prefix"

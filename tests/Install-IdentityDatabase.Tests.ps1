@@ -32,6 +32,28 @@ Describe 'Install-IdentityDatabase.ps1' {
         Should-NotInvoke Invoke-Sqlcmd
     }
 
+    It 'creates least-privilege collector and export roles in the model script' {
+        $sql = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'sql\003_model.sql') -Raw
+        foreach ($statement in @(
+                'GRANT SELECT, INSERT, UPDATE ON SCHEMA::inventory TO TrailHoundCollector;'
+                'GRANT SELECT, INSERT, UPDATE ON SCHEMA::health TO TrailHoundCollector;'
+                'DENY DELETE ON SCHEMA::inventory TO TrailHoundCollector;'
+                'DENY DELETE ON SCHEMA::health TO TrailHoundCollector;'
+                'GRANT SELECT ON SCHEMA::inventory TO TrailHoundExport;'
+                'GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::model TO TrailHoundExport;'
+            )) {
+            $sql.Contains($statement) | Should-BeTrue
+        }
+        $sql | Should-NotMatchString 'TO TrailHoundCollector[^;]*model|SCHEMA::model TO TrailHoundCollector'
+    }
+
+    It 'lets the export role past row-level security, dropping the bound policies before altering the predicate' {
+        $sql = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'sql\003_model.sql') -Raw
+        $sql | Should-MatchString "OR IS_ROLEMEMBER\(N'TrailHoundExport'\) = 1"
+        $sql.IndexOf('DROP SECURITY POLICY') | Should-BeLessThan $sql.IndexOf('CREATE OR ALTER FUNCTION model.fn_scope')
+        $sql.IndexOf('CREATE OR ALTER FUNCTION model.fn_scope') | Should-BeLessThan $sql.IndexOf('CREATE SECURITY POLICY')
+    }
+
     It 'stops at the first script that fails' {
         Mock Invoke-Sqlcmd { $TestState.Applied.Add($InputFile)
             throw 'Incorrect syntax near GO.' }

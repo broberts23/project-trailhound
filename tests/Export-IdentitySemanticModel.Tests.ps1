@@ -189,7 +189,7 @@ Describe 'Export-IdentitySemanticModel.ps1' {
         Set-SqlRoute "d\.Kind = N'LapsPosture'" (New-CountTable 1)
         Set-SqlRoute 'COUNT\(\*\) AS n FROM model\.DimPrincipal' (New-CountTable 3)
         Set-SqlRoute 'COUNT\(\*\) AS n FROM model\.FactPimPolicy' (New-CountTable 1)
-        Set-SqlRoute 'COUNT\(\*\) AS n FROM model\.FactDrift' (New-CountTable 0)
+        Set-SqlRoute 'COUNT\(\*\) AS n FROM inventory\.CurrentSnapshot' (New-CountTable 2)
     }
 
     Context 'a populated snapshot' {
@@ -289,6 +289,14 @@ Describe 'Export-IdentitySemanticModel.ps1' {
             $drift[0].Query | Should-MatchString "N'added'"
             $drift[0].Query | Should-MatchString "N'changed'"
         }
+
+        It 'writes drift evidence after the drift insert, as true when an earlier run exists' {
+            $calls = @($TestState.SqlCalls)
+            $insert = [array]::FindIndex($calls, [Predicate[object]] { param($c) $c.Query -match 'INSERT INTO model\.FactDrift' })
+            $evidence = [array]::FindIndex($calls, [Predicate[object]] { param($c) $c.Query -match 'INSERT INTO model\.FactEvidence' -and $c.Parameters['@ActionId'] -eq 'IT.PRO-04.3' })
+            $evidence | Should-BeGreaterThan $insert
+            $calls[$evidence].Parameters['@Condition'] | Should-Be 'true'
+        }
     }
 
     It 'reports unknown coverage when nothing backs an action' {
@@ -301,6 +309,28 @@ Describe 'Export-IdentitySemanticModel.ps1' {
         foreach ($action in 'IT.PRO-13.4', 'IT.PRO-13.5', 'IT.PRO-13.6', 'IT.PRO-12.1', 'IT.PRO-05.2') {
             $evidence[$action].Parameters['@Condition'] | Should-Be 'unknown'
         }
+    }
+
+    It 'reports drift as unknown when no earlier run exists to compare against' {
+        Set-SqlRoute 'COUNT\(\*\) AS n FROM inventory\.CurrentSnapshot' (New-CountTable 0)
+        & $TestState.Export -ConnectionString 'Server=sql01' -Scope 'contoso.local' | Out-Null
+        (Get-SqlCall 'INSERT INTO model\.FactEvidence' | Where-Object { $_.Parameters['@ActionId'] -eq 'IT.PRO-04.3' }).Parameters['@Condition'] | Should-Be 'unknown'
+    }
+
+    It 'walks every group a principal reaches, beyond 64 nodes' {
+        $groups = @(2000..2069 | ForEach-Object { "$TestState.Sid-$_" }) + "$TestState.Sid-512"
+        Set-SqlRoute "d\.Kind = N'Membership'" (New-TestDataTable -Rows @($groups | ForEach-Object {
+                    [ordered]@{ GroupId = $_
+                        Properties      = ConvertTo-StoredDocument @{ groupId = $_
+                            members                                           = @('CN=alice,CN=Users,DC=contoso,DC=local')
+                        }
+                        RunId           = $TestState.RunId
+                    }
+                }))
+        & $TestState.Export -ConnectionString 'Server=sql01' -Scope 'contoso.local' | Out-Null
+        $closure = Get-SqlCall 'INSERT INTO model\.FactMembershipClosure' | Where-Object { $_.Parameters['@Principal'] -eq "$TestState.Sid-1105" }
+        @($closure).Count | Should-Be 71
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter { $Query -match 'SET IsPrivileged = 1' -and $Parameters['@Principal'] -eq "$TestState.Sid-1105" }
     }
 
     It 'refuses to export a scope without a current snapshot' {

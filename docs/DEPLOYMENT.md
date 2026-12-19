@@ -44,26 +44,28 @@ This creates the `TrailHound` database if it does not yet exist and applies `sql
 
 Next, create four distinct SQL or Windows logins so duties stay separated, and keep all credentials outside the repository:
 
-| Login | Rights | Used by |
+| Login | Role and rights | Used by |
 | --- | --- | --- |
-| Collector login | Insert and update on `inventory` and `health`; no delete rights | Collection tasks |
-| Export login | Read `inventory`; insert, update, and delete on `model` | `Export-IdentitySemanticModel.ps1` |
-| Gateway login | Member of `TrailHoundGateway`; read `model` and `health` only | On-premises data gateway |
-| Administrator | Schema install, retention cleanup, and login grants | Manual maintenance and retention |
+| Collector login | `TrailHoundCollector`: select, insert and update on `inventory` and `health`; delete is denied | Collection tasks, supervisor, health site, telemetry |
+| Export login | `TrailHoundExport`: read `inventory`; select, insert, update and delete on `model` | `Export-IdentitySemanticModel.ps1` |
+| Gateway login | `TrailHoundGateway`: read `model` and `health` only | On-premises data gateway |
+| Administrator | `db_owner`: schema install, retention cleanup, and login grants | Manual maintenance and retention |
 
-Once the gateway login exists, add it to the gateway role and register every `ScopeId` it is permitted to read in `model.GatewayScope`:
+`sql/003_model.sql` creates all three roles and their grants. Creating the logins and adding them to the roles is up to you. The collector and export logins are Windows logins for the accounts that run those tasks, and the gateway must also be told which `ScopeId` values it may read through `model.GatewayScope`:
 
 ```sql
+ALTER ROLE TrailHoundCollector ADD MEMBER [CONTOSO\gmsa-identity$];
+ALTER ROLE TrailHoundExport ADD MEMBER [CONTOSO\gmsa-export$];
 ALTER ROLE TrailHoundGateway ADD MEMBER [CONTOSO\pbi-gateway];
 INSERT INTO model.GatewayScope (LoginName, ScopeId)
 VALUES (N'CONTOSO\pbi-gateway', N'contoso.local');
 ```
 
-Row-level security hides any scope missing from `model.GatewayScope`, while members of `db_owner` continue to see all scopes.
+Row-level security hides any scope missing from `model.GatewayScope`. Members of `db_owner` and `TrailHoundExport` see every scope, because the export rebuilds the model for whichever scope it is given. Keep the administrator login out of `TrailHoundCollector`: its `DENY DELETE` would block retention.
 
 ## 3. Configure collection identities and permissions
 
-For on-premises Active Directory, provision a group managed service account (for example, `CONTOSO\gmsa-identity$`) and grant it read access across the directory and SYSVOL so it can inspect Group Policy Preferences and GPO local-group templates. Map that account to the SQL collector login, or run the scheduled tasks under the gMSA using integrated authentication.
+For on-premises Active Directory, provision a group managed service account (for example, `CONTOSO\gmsa-identity$`) and grant it read access across the directory and SYSVOL so it can inspect Group Policy Preferences and GPO local-group templates. The scheduled tasks run as that account and reach SQL Server with integrated authentication, so it is the collector login from step 2.
 
 Collectors targeting Entra ID and Azure Resource Manager authenticate via an app registration whose credentials are supplied to the task environment (never stored in the package):
 
@@ -73,36 +75,43 @@ Collectors targeting Entra ID and Azure Resource Manager authenticate via an app
 | `ENTRA_CLIENT_ID` | App registration client ID |
 | `ENTRA_CLIENT_SECRET` | Client secret, stored in the task environment rather than the package |
 
-Grant and admin-consent these Microsoft Graph application permissions on the app registration: `User.Read.All`, `GroupMember.Read.All`, `Application.Read.All`, `Device.Read.All`, `Organization.Read.All`, `RoleManagement.Read.Directory`, `AdministrativeUnit.Read.All`, `Policy.Read.All`, `UserAuthenticationMethod.Read.All`, and optionally `AuditLog.Read.All`. For Azure Resource Manager inventory, assign a custom reader role at the tenant root management group covering the resource types in [Collectors](collectors.md) plus role assignment reads. Key Vault access remains strictly on the management plane.
+Grant and admin-consent these Microsoft Graph application permissions on the app registration: `User.Read.All`, `GroupMember.Read.All`, `Application.Read.All`, `Device.Read.All`, `Organization.Read.All`, `RoleManagement.Read.Directory`, `AdministrativeUnit.Read.All`, `Policy.Read.All`, `UserAuthenticationMethod.Read.All`, and optionally `AuditLog.Read.All`. For Azure Resource Manager inventory, assign the built-in Reader role to the app registration at the tenant root management group. Every ARM call the collectors make is a read (management groups, subscriptions, resource groups, resources, role assignments, and the Key Vault resource), so Reader covers them all. Key Vault access remains strictly on the management plane.
 
 ## 4. Validate with a manual first run
 
 Before enabling automated schedules, run a small scope by hand to verify LDAP connectivity, SQL writes, and model projection:
 
 ```powershell
-$env:IDENTITY_SQL = 'Server=sql01;Database=TrailHound;Integrated Security=true;Encrypt=true'
-pwsh -NoProfile -File .\src\Invoke-IdentityAudit.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local -Collectors User,Group,Membership
-pwsh -NoProfile -File .\src\Export-IdentitySemanticModel.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local
+pwsh -NoProfile -File .\src\Invoke-IdentityAudit.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Collectors User,Group,Membership
+pwsh -NoProfile -File .\src\Export-IdentitySemanticModel.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local
 ```
 
 Inspect `inventory.Run` to confirm `Status = 'succeeded'` and a non-zero `ObjectCount`. Once the baseline works, expand to the remaining collector names documented in [Collectors](collectors.md), remembering that `CaPosture`, `DcProtocol`, `HostProtocol`, and `LocalGroup` require explicit target parameters (`-CaComputer`, `-DomainController`, or `-ComputerName`).
 
 ## 5. Register scheduled tasks
 
+The four target-bound collectors ship disabled because the manifest can't know your hosts. To schedule one, list its targets under `arguments` and set `enabled` to `true`. Registration refuses to run while an enabled `CaPosture`, `DcProtocol`, `HostProtocol` or `LocalGroup` entry has an empty target list:
+
+```json
+{ "name": "LocalGroup", "cronHint": "weekly Sunday 03:00", "intervalHours": 168, "graceMinutes": 360, "enabled": true, "arguments": { "ComputerName": ["srv01.contoso.local", "srv02.contoso.local"] } }
+```
+
+Each `arguments` property becomes a parameter of `Invoke-IdentityAudit.ps1` on the task's command line, with list values joined by commas. Any entry can carry them, so a collector can also be pinned to a domain controller with `"arguments": { "Server": "dc01.contoso.local" }`.
+
 Use the registration script to create Task Scheduler entries for every enabled collector in `schedule/collectors.json`, along with the 15-minute supervisor job:
 
 ```powershell
-pwsh -NoProfile -File .\src\Register-IdentityTasks.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local -Account 'CONTOSO\gmsa-identity$'
+pwsh -NoProfile -File .\src\Register-IdentityTasks.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Account 'CONTOSO\gmsa-identity$'
 ```
 
-Disabled collectors in the manifest are skipped. Remember to also schedule `Export-IdentitySemanticModel.ps1` after the daily collection window closes, and schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
+Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped. Remember to also schedule `Export-IdentitySemanticModel.ps1` after the daily collection window closes, and schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
 
 ## 6. Start the health site
 
 Launch the lightweight HTTP status dashboard so operators can check collector health independently of Power BI:
 
 ```powershell
-pwsh -NoProfile -File .\src\Start-IdentityHealthSite.ps1 -ConnectionString $env:IDENTITY_SQL -Prefix 'http://localhost:8088/'
+pwsh -NoProfile -File .\src\Start-IdentityHealthSite.ps1 -SqlServer sql01 -Database TrailHound -Prefix 'http://localhost:8088/'
 ```
 
 By default it listens locally on HTTP port `8088`. If administrators should view it from their workstations without logging on to the host, place it behind an internal TLS reverse proxy on TCP `443`.
@@ -123,9 +132,11 @@ Disable TLS inspection for the Power BI gateway destinations and ensure the corp
 
 | Source | Destination | Port | Purpose |
 | --- | --- | --- | --- |
-| Collection host | Domain controllers | TCP 636 | LDAPS directory queries |
+| Collection host | Domain controllers | TCP 636 | LDAPS directory queries; plain LDAP on TCP 389 is never used |
+| Collection host | DNS servers and domain controllers | UDP and TCP 53, UDP 389 | Domain controller location (DNS SRV lookup and CLDAP ping), needed only when a collector runs without `-Server` |
 | Collection host | Domain controllers | TCP 445 | SYSVOL, Group Policy Preferences, and GPO security templates |
 | Collection host | Domain controllers and administered CAs | TCP 5985 or 5986, and TCP 445 | Remote PowerShell and remote registry for CA and protocol posture |
+| Collection host | Every `HostProtocol` and `LocalGroup` target | TCP 5985 or 5986 | Remote PowerShell to the member servers and workstations listed in `-ComputerName` |
 | Collection host | SQL Server | TCP 1433 | Inventory and health writes |
 | Health host | SQL Server | TCP 1433 | Health status reads |
 | Administrator workstations | Health site or reverse proxy | TCP 8088 or TCP 443 | Viewing the collector health page |

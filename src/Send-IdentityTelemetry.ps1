@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 #Requires -Version 7.6
 
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'ConnectionString')]
 param(
-    [Parameter(Mandatory)][string]$ConnectionString,
+    [Parameter(Mandatory, ParameterSetName = 'ConnectionString')][string]$ConnectionString,
+    [Parameter(Mandatory, ParameterSetName = 'Integrated')][string]$SqlServer,
+    [Parameter(ParameterSetName = 'Integrated')][string]$Database = 'TrailHound',
     [string]$OtlpEndpoint = 'http://127.0.0.1:4318/v1/logs'
 )
 
 Set-StrictMode -Version 3.0
 . (Join-Path $PSScriptRoot 'Common.ps1')
+if ($PSCmdlet.ParameterSetName -eq 'Integrated') { $ConnectionString = New-IdentityConnectionString -SqlServer $SqlServer -Database $Database }
 $rows = Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
 SELECT Collector, LastSuccess, LastFailure, LastObjectCount, LastExitCode, Overdue, Detail
 FROM health.Heartbeat

@@ -2,11 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 #Requires -Version 7.6
 
-[CmdletBinding()]
-param([Parameter(Mandatory)][string]$ConnectionString, [Parameter(Mandatory)][string]$Scope)
+[CmdletBinding(DefaultParameterSetName = 'ConnectionString')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'ConnectionString')][string]$ConnectionString,
+    [Parameter(Mandatory, ParameterSetName = 'Integrated')][string]$SqlServer,
+    [Parameter(ParameterSetName = 'Integrated')][string]$Database = 'TrailHound',
+    [Parameter(Mandatory)][string]$Scope
+)
 
 Set-StrictMode -Version 3.0
 . (Join-Path $PSScriptRoot 'Common.ps1')
+if ($PSCmdlet.ParameterSetName -eq 'Integrated') { $ConnectionString = New-IdentityConnectionString -SqlServer $SqlServer -Database $Database }
 
 $tables = @(
     'DimPrincipal', 'FactMembership', 'FactMembershipClosure', 'FactEvidence', 'FactDrift',
@@ -75,7 +81,7 @@ foreach ($start in @($children.Keys)) {
     $queue = [System.Collections.Generic.Queue[object]]::new()
     $queue.Enqueue([pscustomobject]@{ Id = $start; Depth = 0; Path = $start })
     $seen = @{}
-    while ($queue.Count -gt 0 -and $seen.Count -lt 64) {
+    while ($queue.Count -gt 0) {
         $node = $queue.Dequeue()
         if ($seen.ContainsKey([string]$node.Id)) { continue }
         $seen[[string]$node.Id] = $true
@@ -229,9 +235,6 @@ foreach ($action in @('IT.PRO-12.1', 'IT.PRO-12.2', 'IT.PRO-12.3')) {
 $pim = Invoke-IdentitySql -ConnectionString $ConnectionString -Query "SELECT COUNT(*) AS n FROM model.FactPimPolicy WHERE ScopeId = @Scope" -Parameters @{ '@Scope' = $Scope }
 Add-Evidence 'IT.PRO-05.2' 'Privileged environments' $(if ([int]$pim.Rows[0].n -gt 0) { 'true' } else { 'unknown' }) 'configuration' 'PIM policy and activation records. Dedicated admin workstations are out of catalogue.' $null
 
-$drift = Invoke-IdentitySql -ConnectionString $ConnectionString -Query "SELECT COUNT(*) AS n FROM model.FactDrift WHERE ScopeId = @Scope" -Parameters @{ '@Scope' = $Scope }
-Add-Evidence 'IT.PRO-04.3' 'Identity services' $(if ([int]$drift.Rows[0].n -ge 0) { 'true' } else { 'unknown' }) 'configuration' 'Drift of collected settings against earlier runs. An approved baseline is not inferred.' $null
-
 Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
 INSERT INTO model.FactDrift (ScopeId, ObjectId, Kind, ChangeType, Detail, RunId, PreviousRunId)
 SELECT c.ScopeId, d.ObjectId, d.Kind, N'added', N'Present in the current snapshot and absent from earlier runs.', c.RunId, NULL
@@ -255,5 +258,12 @@ WHERE c.ScopeId = @Scope
   )
   AND older.Properties <> d.Properties;
 "@ -Parameters @{ '@Scope' = $Scope } | Out-Null
+
+$compared = Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
+SELECT COUNT(*) AS n FROM inventory.CurrentSnapshot c
+WHERE c.ScopeId = @Scope
+  AND EXISTS (SELECT 1 FROM inventory.Document older WHERE older.ScopeId = c.ScopeId AND older.Kind = c.Kind AND older.RunId <> c.RunId)
+"@ -Parameters @{ '@Scope' = $Scope }
+Add-Evidence 'IT.PRO-04.3' 'Identity services' $(if ([int]$compared.Rows[0].n -gt 0) { 'true' } else { 'unknown' }) 'configuration' 'Drift of collected settings against earlier runs. An approved baseline is not inferred.' $null
 
 Write-Output "Exported model for $Scope"

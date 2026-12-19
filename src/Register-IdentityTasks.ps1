@@ -4,7 +4,8 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$ConnectionString,
+    [Parameter(Mandatory)][string]$SqlServer,
+    [string]$Database = 'TrailHound',
     [Parameter(Mandatory)][string]$Scope,
     [string]$Account = 'NT AUTHORITY\SYSTEM'
 )
@@ -14,9 +15,27 @@ $schedule = Get-Content (Join-Path (Split-Path $PSScriptRoot -Parent) 'schedule\
 $audit = Join-Path $PSScriptRoot 'Invoke-IdentityAudit.ps1'
 $supervisor = Join-Path $PSScriptRoot 'Invoke-IdentitySupervisor.ps1'
 
+$requiredTargets = @{
+    CaPosture = 'CaComputer'
+    DcProtocol = 'DomainController'
+    HostProtocol = 'ComputerName'
+    LocalGroup = 'ComputerName'
+}
+
 foreach ($item in @($schedule.collectors)) {
     if (-not $item.enabled) { continue }
-    $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$audit`" -ConnectionString `"$ConnectionString`" -Scope `"$Scope`" -Collectors $($item.name)"
+    $arguments = $item.PSObject.Properties['arguments']
+    $required = $requiredTargets[[string]$item.name]
+    if ($required) {
+        $targets = if ($arguments) { $arguments.Value.PSObject.Properties[$required] }
+        if (-not $targets -or -not @($targets.Value | Where-Object { $_ }).Count) {
+            throw "Collector $($item.name) is enabled but schedule/collectors.json lists no $required targets for it."
+        }
+    }
+    $extra = if ($arguments) {
+        foreach ($property in $arguments.Value.PSObject.Properties) { " -$($property.Name) `"$(@($property.Value) -join ',')`"" }
+    }
+    $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$audit`" -SqlServer `"$SqlServer`" -Database `"$Database`" -Scope `"$Scope`" -Collectors $($item.name)$(-join $extra)"
     $hint = [string]$item.cronHint
     if ($hint -eq 'hourly') {
         $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddHours((Get-Date).Hour + 1) -RepetitionInterval (New-TimeSpan -Hours 1)
@@ -33,7 +52,7 @@ foreach ($item in @($schedule.collectors)) {
     Register-ScheduledTask -TaskName "TrailHound-$($item.name)" -Action $action -Trigger $trigger -User $Account -Force | Out-Null
 }
 
-$watch = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$supervisor`" -ConnectionString `"$ConnectionString`""
+$watch = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$supervisor`" -SqlServer `"$SqlServer`" -Database `"$Database`""
 $watchTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)
 Register-ScheduledTask -TaskName 'TrailHound-Supervisor' -Action $watch -Trigger $watchTrigger -User $Account -Force | Out-Null
 Write-Output 'Scheduled tasks registered from schedule/collectors.json.'

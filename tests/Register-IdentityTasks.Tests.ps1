@@ -28,7 +28,7 @@ Describe 'Register-IdentityTasks.ps1' {
 
     Context 'with the shipped schedule' {
         BeforeEach {
-            $script:Output = & $script:Register -ConnectionString 'Server=sql01;Database=TrailHound' -Scope 'contoso.local'
+            $script:Output = & $script:Register -SqlServer 'sql01' -Scope 'contoso.local'
         }
 
         It 'registers one task per enabled collector plus the supervisor' {
@@ -48,7 +48,7 @@ Describe 'Register-IdentityTasks.ps1' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
                 $TaskName -eq 'TrailHound-User' -and
                 $Action.Execute -eq 'pwsh.exe' -and
-                $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -ConnectionString `"Server=sql01;Database=TrailHound`" -Scope `"contoso.local`" -Collectors User" -and
+                $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -SqlServer `"sql01`" -Database `"TrailHound`" -Scope `"contoso.local`" -Collectors User" -and
                 $User -eq 'NT AUTHORITY\SYSTEM' -and $Force
             }
         }
@@ -75,19 +75,66 @@ Describe 'Register-IdentityTasks.ps1' {
         It 'runs the supervisor every 15 minutes' {
             Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
                 $TaskName -eq 'TrailHound-Supervisor' -and $Trigger.RepetitionInterval -eq [timespan]::FromMinutes(15) -and
-                $Action.Arguments -like '*Invoke-IdentitySupervisor.ps1" -ConnectionString "Server=sql01;Database=TrailHound"'
+                $Action.Arguments -like '*Invoke-IdentitySupervisor.ps1" -SqlServer "sql01" -Database "TrailHound"'
             }
+        }
+
+        It 'never writes a connection string into a task action' {
+            Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Action.Arguments -match '-ConnectionString|Password\s*=|User ID\s*=|Pwd\s*=' }
         }
     }
 
+    It 'does not accept a connection string' {
+        (Get-Command $script:Register).Parameters.ContainsKey('ConnectionString') | Should-BeFalse
+    }
+
+    It 'passes a named database through to every task' {
+        & $script:Register -SqlServer 'sql01\audit' -Database 'TrailHoundTest' -Scope 'contoso.local' | Out-Null
+        Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Action.Arguments -notlike '* -SqlServer "sql01\audit" -Database "TrailHoundTest"*' }
+    }
+
     It 'registers tasks under a supplied account' {
-        & $script:Register -ConnectionString 'Server=sql01' -Scope 'contoso.local' -Account 'CONTOSO\svc-identity$' | Out-Null
+        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account 'CONTOSO\svc-identity$' | Out-Null
         Should-NotInvoke Register-ScheduledTask -ParameterFilter { $User -ne 'CONTOSO\svc-identity$' }
+    }
+
+    It 'schedules every collector the audit script can run' {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Audit, [ref]$null, [ref]$null)
+        $map = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($node.Left)" -eq '$map' }, $true)
+        $collectors = @($map.Right.Expression.KeyValuePairs | ForEach-Object { "$($_.Item1)" } | Sort-Object)
+        Should-BeCollection -Expected $collectors -Actual @($script:Schedule.collectors.name | Sort-Object)
+    }
+
+    It 'ships target-bound collectors disabled with empty target lists' {
+        foreach ($pair in @(@('CaPosture', 'CaComputer'), @('DcProtocol', 'DomainController'), @('HostProtocol', 'ComputerName'), @('LocalGroup', 'ComputerName'))) {
+            $entry = $script:Schedule.collectors | Where-Object name -EQ $pair[0]
+            $entry.enabled | Should-BeFalse
+            @($entry.arguments.($pair[1])).Count | Should-Be 0
+        }
+    }
+
+    It 'appends schedule arguments as comma-joined values' {
+        Mock Get-Content { '{"collectors":[{"name":"LocalGroup","cronHint":"daily 02:00","intervalHours":24,"graceMinutes":60,"enabled":true,"arguments":{"ComputerName":["ws01","srv01"]}}]}' } -ParameterFilter { $Path -like '*schedule\collectors.json' }
+        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' | Out-Null
+        Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
+            $TaskName -eq 'TrailHound-LocalGroup' -and $Action.Arguments -like '*-Collectors LocalGroup -ComputerName "ws01,srv01"'
+        }
+    }
+
+    It 'refuses an enabled <Name> entry without <Target> targets' -ForEach @(
+        @{ Name = 'CaPosture'; Target = 'CaComputer'; Arguments = '' }
+        @{ Name = 'DcProtocol'; Target = 'DomainController'; Arguments = ',"arguments":{"DomainController":[]}' }
+        @{ Name = 'LocalGroup'; Target = 'ComputerName'; Arguments = ',"arguments":{"Server":"dc01"}' }
+    ) {
+        $json = '{"collectors":[{"name":"' + $Name + '","cronHint":"daily 02:00","intervalHours":24,"graceMinutes":60,"enabled":true' + $Arguments + '}]}'
+        Mock Get-Content { $json } -ParameterFilter { $Path -like '*schedule\collectors.json' }
+        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' } | Should-Throw -ExceptionMessage "Collector $Name is enabled but schedule/collectors.json lists no $Target targets for it."
+        Should-NotInvoke Register-ScheduledTask
     }
 
     It 'refuses a schedule hint it cannot translate' {
         Mock Get-Content { '{"collectors":[{"name":"User","cronHint":"monthly 1 02:00","intervalHours":720,"graceMinutes":60,"enabled":true}]}' } -ParameterFilter { $Path -like '*schedule\collectors.json' }
-        { & $script:Register -ConnectionString 'Server=sql01' -Scope 'contoso.local' } | Should-Throw -ExceptionMessage "Unsupported schedule hint 'monthly 1 02:00' for User."
+        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' } | Should-Throw -ExceptionMessage "Unsupported schedule hint 'monthly 1 02:00' for User."
         Should-NotInvoke Register-ScheduledTask
     }
 }

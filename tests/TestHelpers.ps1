@@ -79,7 +79,7 @@ function New-LdapSearchResult {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Attributes)
     $result = $script:SearchResultConstructor.Invoke(@($null, [System.DirectoryServices.AuthenticationTypes]::Secure))
     foreach ($name in $Attributes.Keys) {
-        $contract = $script:LdapContracts.PSObject.Properties[$name]
+        $contract = $script:LdapContracts.PSObject.Properties[($name -replace ';range=.*$', '')]
         if (-not $contract) { throw "Attribute $name has no entry in ldap-attribute-contracts.json." }
         $expectedType = $script:LdapTypeBySyntax[$contract.Value.syntax]
         $raw = $Attributes[$name]

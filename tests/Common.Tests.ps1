@@ -112,37 +112,73 @@ Describe 'Invoke-IdentitySql' {
     }
 }
 
+Describe 'New-IdentityConnectionString' {
+    It 'builds an encrypted integrated-authentication connection string' {
+        New-IdentityConnectionString -SqlServer 'sql01' | Should-Be 'Server=sql01;Database=TrailHound;Integrated Security=true;Encrypt=true'
+    }
+
+    It 'quotes a database name that contains a separator' {
+        New-IdentityConnectionString -SqlServer 'sql01\inst' -Database 'Trail;Hound' | Should-Be 'Server=sql01\inst;Database="Trail;Hound";Integrated Security=true;Encrypt=true'
+    }
+}
+
 Describe 'Lock-IdentityCollector' {
-    It 'returns <Expected> when sp_getapplock returns <Code>' -ForEach @(
-        @{ Code      = 0
-            Expected = $true 
-        }
-        @{ Code      = 1
-            Expected = $true 
-        }
-        @{ Code      = -1
-            Expected = $false 
-        }
-        @{ Code      = -3
-            Expected = $false 
-        }
-        @{ Code      = -999
-            Expected = $false 
-        }
+    It 'holds the connection open when sp_getapplock returns <Code>' -ForEach @(
+        @{ Code = 0 }
+        @{ Code = 1 }
     ) {
-        Mock Invoke-IdentitySql { New-TestDataTable -Rows @(@{ LockResult = [int]$Code }) }
-        Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'User' | Should-Be $Expected
+        $connection = New-FakeSqlConnection -Result (New-TestDataTable -Rows @(@{ LockResult = [int]$Code }))
+        Mock New-IdentitySqlConnection { $connection }
+        $lock = Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'User'
+        [object]::ReferenceEquals($lock, $connection) | Should-BeTrue
+        $connection.State.Opened | Should-Be 1
+        $connection.State.Closed | Should-Be 0
+    }
+
+    It 'closes the connection and returns nothing when sp_getapplock returns <Code>' -ForEach @(
+        @{ Code = -1 }
+        @{ Code = -3 }
+        @{ Code = -999 }
+    ) {
+        $connection = New-FakeSqlConnection -Result (New-TestDataTable -Rows @(@{ LockResult = [int]$Code }))
+        Mock New-IdentitySqlConnection { $connection }
+        Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'User' | Should-BeNull
+        $connection.State.Closed | Should-Be 1
+    }
+
+    It 'closes the connection when the lock query fails' {
+        $connection = New-FakeSqlConnection -ThrowOn Reader
+        Mock New-IdentitySqlConnection { $connection }
+        { Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'User' } | Should-Throw -ExceptionMessage '*reader failed*'
+        $connection.State.Closed | Should-Be 1
     }
 
     It 'requests an exclusive session lock with no wait, namespaced by collector' {
-        Mock Invoke-IdentitySql { New-TestDataTable -Rows @(@{ LockResult = 0 }) }
+        $connection = New-FakeSqlConnection -Result (New-TestDataTable -Rows @(@{ LockResult = 0 }))
+        Mock New-IdentitySqlConnection { $connection }
         Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'Membership' | Out-Null
-        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
-            $Parameters['@Collector'] -eq 'identity:Membership' -and
-            $Query -match "@LockMode = 'Exclusive'" -and
-            $Query -match "@LockOwner = 'Session'" -and
-            $Query -match '@LockTimeout = 0'
-        }
+        $command = $connection.State.Commands[0]
+        $command.Parameters.Values['@Collector'] | Should-Be 'identity:Membership'
+        $command.CommandText | Should-MatchString "@LockMode = 'Exclusive'"
+        $command.CommandText | Should-MatchString "@LockOwner = 'Session'"
+        $command.CommandText | Should-MatchString '@LockTimeout = 0'
+    }
+}
+
+Describe 'Unlock-IdentityCollector' {
+    It 'releases the session lock on the locking connection and closes it' {
+        $connection = New-FakeSqlConnection -Result (New-TestDataTable -Rows @(@{ ReleaseResult = 0 }))
+        Unlock-IdentityCollector -Connection $connection -Collector 'Membership'
+        $command = $connection.State.Commands[0]
+        $command.CommandText | Should-MatchString 'sp_releaseapplock @Resource = @Collector, @LockOwner = ''Session'''
+        $command.Parameters.Values['@Collector'] | Should-Be 'identity:Membership'
+        $connection.State.Closed | Should-Be 1
+    }
+
+    It 'closes the connection even when the release fails' {
+        $connection = New-FakeSqlConnection -ThrowOn Reader
+        { Unlock-IdentityCollector -Connection $connection -Collector 'User' } | Should-Throw -ExceptionMessage '*reader failed*'
+        $connection.State.Closed | Should-Be 1
     }
 }
 
@@ -227,39 +263,83 @@ Describe 'Publish-IdentitySnapshot' {
     }
 }
 
-Describe 'Get-LdapSearcher' {
-    It 'builds <Path> without binding' -ForEach @(
-        @{ Server      = 'dc01.contoso.local'
-            SearchBase = 'DC=contoso,DC=local'
-            UseSsl     = $true
-            Path       = 'LDAP://dc01.contoso.local:636/DC=contoso,DC=local' 
-        }
-        @{ Server      = 'dc01.contoso.local'
-            SearchBase = 'DC=contoso,DC=local'
-            UseSsl     = $false
-            Path       = 'LDAP://dc01.contoso.local:389/DC=contoso,DC=local' 
-        }
-        @{ Server      = 'dc01.contoso.local'
-            SearchBase = ''
-            UseSsl     = $true
-            Path       = 'LDAP://dc01.contoso.local:636' 
-        }
-        @{ Server      = ''
-            SearchBase = 'DC=contoso,DC=local'
-            UseSsl     = $true
-            Path       = 'LDAP://DC=contoso,DC=local' 
-        }
-        @{ Server      = ''
-            SearchBase = ''
-            UseSsl     = $false
-            Path       = 'LDAP://RootDSE' 
-        }
+Describe 'ConvertTo-UtcTimestamp' {
+    It 'formats <Label> as round-trip UTC under a de-DE culture' -ForEach @(
+        @{ Label = 'a DateTime from ConvertFrom-Json'; Value = ('{"d":"2026-03-04T05:06:07Z"}' | ConvertFrom-Json).d; Expected = '2026-03-04T05:06:07.0000000Z' }
+        @{ Label = 'an offset string'; Value = '2026-03-04T07:06:07+02:00'; Expected = '2026-03-04T05:06:07.0000000Z' }
     ) {
-        $searcher = Get-LdapSearcher -Filter '(objectClass=user)' -SearchBase $SearchBase -Server $Server -UseSsl:$UseSsl
-        $searcher.SearchRoot.psbase.Path | Should-Be $Path
+        $culture = [cultureinfo]::CurrentCulture
+        try {
+            [cultureinfo]::CurrentCulture = 'de-DE'
+            ConvertTo-UtcTimestamp $Value | Should-Be $Expected
+        }
+        finally {
+            [cultureinfo]::CurrentCulture = $culture
+        }
+    }
+
+    It 'returns nothing for <Label>' -ForEach @(
+        @{ Label = 'null'; Value = $null }
+        @{ Label = 'an empty string'; Value = '' }
+    ) {
+        ConvertTo-UtcTimestamp $Value | Should-BeNull
+    }
+}
+
+Describe 'Resolve-LdapServer' {
+    It 'returns the requested server unchanged' {
+        Resolve-LdapServer -Server 'dc01.contoso.local' | Should-Be 'dc01.contoso.local'
+    }
+}
+
+Describe 'New-LdapDirectoryEntry' {
+    BeforeEach { Mock Resolve-LdapServer { if ($Server) { $Server } else { 'dc02.contoso.local' } } }
+
+    It 'binds <Path> over LDAPS without contacting the server' -ForEach @(
+        @{ Server = 'dc01.contoso.local'; DistinguishedName = 'DC=contoso,DC=local'; Path = 'LDAP://dc01.contoso.local:636/DC=contoso,DC=local' }
+        @{ Server = 'dc01.contoso.local'; DistinguishedName = 'RootDSE'; Path = 'LDAP://dc01.contoso.local:636/RootDSE' }
+        @{ Server = 'dc01.contoso.local'; DistinguishedName = ''; Path = 'LDAP://dc01.contoso.local:636' }
+        @{ Server = ''; DistinguishedName = 'DC=contoso,DC=local'; Path = 'LDAP://dc02.contoso.local:636/DC=contoso,DC=local' }
+        @{ Server = ''; DistinguishedName = 'RootDSE'; Path = 'LDAP://dc02.contoso.local:636/RootDSE' }
+    ) {
+        $entry = New-LdapDirectoryEntry -Server $Server -DistinguishedName $DistinguishedName
+        $entry.psbase.Path | Should-Be $Path
+        $entry.psbase.AuthenticationType | Should-Be ([System.DirectoryServices.AuthenticationTypes]'Secure, SecureSocketsLayer')
+    }
+
+    It 'binds as the calling identity rather than with empty credentials' {
+        $entry = New-LdapDirectoryEntry -Server 'dc01.contoso.local' -DistinguishedName 'RootDSE'
+        [System.DirectoryServices.DirectoryEntry].GetField('_userNameIsNull', 'NonPublic, Instance').GetValue($entry.PSObject.BaseObject) | Should-BeTrue
+        [System.DirectoryServices.DirectoryEntry].GetField('_passwordIsNull', 'NonPublic, Instance').GetValue($entry.PSObject.BaseObject) | Should-BeTrue
+    }
+}
+
+Describe 'Get-LdapSearcher' {
+    It 'searches from an LDAPS entry for <SearchBase> on <Server>' -ForEach @(
+        @{ Server = 'dc01.contoso.local'; SearchBase = 'DC=contoso,DC=local' }
+        @{ Server = ''; SearchBase = '' }
+    ) {
+        Mock New-LdapDirectoryEntry { [System.DirectoryServices.DirectoryEntry]::new('LDAP://dc01.contoso.local:636/DC=contoso,DC=local') }
+        $searcher = Get-LdapSearcher -Filter '(objectClass=user)' -SearchBase $SearchBase -Server $Server
+        Should-Invoke New-LdapDirectoryEntry -Times 1 -Exactly -ParameterFilter { $DistinguishedName -eq $SearchBase }
+        $searcher.SearchRoot.psbase.Path | Should-Be 'LDAP://dc01.contoso.local:636/DC=contoso,DC=local'
         $searcher.Filter | Should-Be '(objectClass=user)'
         $searcher.PageSize | Should-Be 500
         $searcher.SearchScope | Should-Be ([System.DirectoryServices.SearchScope]::Subtree)
+    }
+
+    It 'applies a base search scope' {
+        Mock New-LdapDirectoryEntry { [System.DirectoryServices.DirectoryEntry]::new('LDAP://dc01.contoso.local:636/CN=Group,DC=contoso,DC=local') }
+        (Get-LdapSearcher -Filter '(objectClass=*)' -SearchBase 'CN=Group,DC=contoso,DC=local' -Server 'dc01' -SearchScope Base).SearchScope | Should-Be ([System.DirectoryServices.SearchScope]::Base)
+    }
+}
+
+Describe 'Get-RootDseAttribute' {
+    It 'reads RootDSE from the requested server over LDAPS' {
+        $root = [pscustomobject]@{ Properties = @{ defaultNamingContext = [pscustomobject]@{ Value = 'DC=fabrikam,DC=local' } } }
+        Mock New-LdapDirectoryEntry { $root }
+        Get-RootDseAttribute defaultNamingContext -Server 'dc01.fabrikam.local' | Should-Be 'DC=fabrikam,DC=local'
+        Should-Invoke New-LdapDirectoryEntry -Times 1 -Exactly -ParameterFilter { $Server -eq 'dc01.fabrikam.local' -and $DistinguishedName -eq 'RootDSE' }
     }
 }
 
@@ -278,9 +358,9 @@ Describe 'Invoke-LdapSearch' {
     }
 
     It 'forwards the search definition to the searcher wrapper' {
-        Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase 'DC=contoso,DC=local' -Server 'dc01' -UseSsl | Should-Be 'all-results'
+        Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase 'DC=contoso,DC=local' -Server 'dc01' -SearchScope Base | Should-Be 'all-results'
         Should-Invoke Get-LdapSearcher -Times 1 -Exactly -ParameterFilter {
-            $Filter -eq '(objectClass=group)' -and $SearchBase -eq 'DC=contoso,DC=local' -and $Server -eq 'dc01' -and $UseSsl
+            $Filter -eq '(objectClass=group)' -and $SearchBase -eq 'DC=contoso,DC=local' -and $Server -eq 'dc01' -and $SearchScope -eq 'Base'
         }
         $script:Searcher.SecurityMasks | Should-Be 'None'
     }

@@ -63,7 +63,7 @@ Describe 'AD DS collectors' {
 
         It 'reads trusts from CN=System over LDAPS' {
             Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter {
-                $Filter -eq '(objectClass=trustedDomain)' -and $SearchBase -eq "CN=System,$script:DomainDn" -and $Server -eq 'dc01.contoso.local' -and $UseSsl
+                $Filter -eq '(objectClass=trustedDomain)' -and $SearchBase -eq "CN=System,$script:DomainDn" -and $Server -eq 'dc01.contoso.local'
             }
         }
 
@@ -134,7 +134,7 @@ Describe 'AD DS collectors' {
             }
         ) {
             Get-AdPrincipalInventory -Server 'dc01' -Class $Class | Out-Null
-            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter { $Filter -eq $ExpectedFilter -and $SearchBase -eq $script:DomainDn -and $UseSsl }
+            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter { $Filter -eq $ExpectedFilter -and $SearchBase -eq $script:DomainDn }
         }
 
         Context 'a user with every collected attribute' {
@@ -246,9 +246,9 @@ Describe 'AD DS collectors' {
             $script:Rows = @(Get-AdMembershipInventory -Server 'dc01')
         }
 
-        It 'loads only member and objectSid' {
+        It 'loads only member, objectSid and distinguishedName' {
             Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter {
-                $Filter -eq '(objectClass=group)' -and (@($PropertiesToLoad) -join ',') -eq 'member,objectSid'
+                $Filter -eq '(objectClass=group)' -and (@($PropertiesToLoad) -join ',') -eq 'member,objectSid,distinguishedName'
             }
         }
 
@@ -259,6 +259,47 @@ Describe 'AD DS collectors' {
 
         It 'returns an empty member list for a group without members' {
             $script:Rows[1].Properties.members.Count | Should-Be 0
+        }
+
+        It 'reads the naming context from the requested domain controller' {
+            Should-Invoke Get-RootDseAttribute -Times 1 -Exactly -ParameterFilter { $Name -eq 'defaultNamingContext' -and $Server -eq 'dc01' }
+        }
+
+        It 'does not page a group that returned member in full' {
+            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly
+        }
+    }
+
+    Describe 'Get-AdMembershipInventory with ranged member values' {
+        BeforeEach {
+            $script:GroupDn = "CN=Large Group,CN=Users,$script:DomainDn"
+            $script:FirstPage = @(0..1499 | ForEach-Object { "CN=User$_,CN=Users,$script:DomainDn" })
+            $script:LastPage = @(1500..1749 | ForEach-Object { "CN=User$_,CN=Users,$script:DomainDn" })
+            Mock Invoke-LdapSearch {
+                New-LdapSearchResult ([ordered]@{
+                        objectSid              = ConvertTo-SidBytes "$script:DomainSid-1300"
+                        distinguishedName      = $script:GroupDn
+                        'member;range=0-1499'  = $script:FirstPage
+                    })
+            } -ParameterFilter { $Filter -eq '(objectClass=group)' }
+            Mock Invoke-LdapSearch {
+                New-LdapSearchResult ([ordered]@{ 'member;range=1500-*' = $script:LastPage })
+            } -ParameterFilter { $Filter -eq '(objectClass=*)' }
+            $script:Rows = @(Get-AdMembershipInventory -Server 'dc01')
+        }
+
+        It 'merges both ranges into one member list' {
+            $script:Rows[0].Properties.members.Count | Should-Be 1750
+            $script:Rows[0].Properties.members[0] | Should-Be "CN=User0,CN=Users,$script:DomainDn"
+            $script:Rows[0].Properties.members[1749] | Should-Be "CN=User1749,CN=Users,$script:DomainDn"
+        }
+
+        It 'requests the next range from the group object over LDAPS and stops at the open-ended range' {
+            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter {
+                $Filter -eq '(objectClass=*)' -and $SearchBase -eq "CN=Large Group,CN=Users,$script:DomainDn" -and
+                $SearchScope -eq 'Base' -and $Server -eq 'dc01' -and $First -and
+                (@($PropertiesToLoad) -join ',') -eq 'member;range=1500-*'
+            }
         }
     }
 

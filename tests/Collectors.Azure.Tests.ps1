@@ -111,16 +111,16 @@ Describe 'Azure collectors' {
     Describe 'Get-AzureRbacInventory' {
         BeforeEach {
             $assignments = Read-JsonFixture 'arm/role-assignments-list-for-scope.json'
-            Set-ArmPage "$script:Arm/providers/Microsoft.Management/managementGroups/20000000-0001-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01" $assignments
-            Set-ArmPage "$script:Arm/providers/Microsoft.Management/managementGroups/20000000-0004-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01" (New-ODataPage)
-            Set-ArmPage "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01" (New-ODataPage -Value @($assignments.value) -NextLinkName nextLink -NextLink "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$skiptoken=2")
-            Set-ArmPage "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$skiptoken=2" (New-ODataPage)
-            Set-ArmPage "$script:Arm/subscriptions/$script:SecondSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01" (New-ODataPage)
+            Set-ArmPage "$script:Arm/providers/Microsoft.Management/managementGroups/20000000-0001-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()" $assignments
+            Set-ArmPage "$script:Arm/providers/Microsoft.Management/managementGroups/20000000-0004-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()" (New-ODataPage)
+            Set-ArmPage "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()" (New-ODataPage -Value @($assignments.value) -NextLinkName nextLink -NextLink "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()&`$skiptoken=2")
+            Set-ArmPage "$script:Arm/subscriptions/$script:FirstSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()&`$skiptoken=2" (New-ODataPage)
+            Set-ArmPage "$script:Arm/subscriptions/$script:SecondSubscription/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=atScope()" (New-ODataPage)
             $script:Rows = @(Get-AzureRbacInventory)
         }
 
-        It 'collects assignments at management group and subscription scope' {
-            $script:Rows.Count | Should-Be 2
+        It 'collects an assignment once when it is listed at more than one scope' {
+            $script:Rows.Count | Should-Be 1
             $script:Rows.Kind | Should-All { $_ -eq 'AzureRoleAssignment' }
         }
 
@@ -130,6 +130,11 @@ Describe 'Azure collectors' {
             $row.Properties.principalId | Should-Be 'ce2ce14e-85d7-4629-bdbc-454d0519d987'
             $row.Properties.roleDefinitionId | Should-Be '/providers/Microsoft.Authorization/roleDefinitions/0b5fe924-9a61-425c-96af-cfe6e287ca2d'
             $row.Properties.scope | Should-Be '/subscriptions/a925f2f7-5c63-4b7b-8799-25a5f97bc3b2'
+        }
+
+        It 'lists only assignments made at each scope' {
+            Should-Invoke Invoke-RestMethod -Times 5 -Exactly -ParameterFilter { $Uri.OriginalString -like '*/roleAssignments?api-version=2022-04-01&$filter=atScope()*' }
+            Should-NotInvoke Invoke-RestMethod -ParameterFilter { $Uri.OriginalString -like '*/roleAssignments?*' -and $Uri.OriginalString -notlike '*$filter=atScope()*' }
         }
 
         It 'follows role assignment nextLink pages' {
