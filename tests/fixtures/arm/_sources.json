@@ -1,0 +1,58 @@
+[
+  {
+    "file": "management-groups-list.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/management/resource-manager/Microsoft.Management/ManagementGroups/stable/2021-04-01/examples/ListManagementGroups.json",
+    "section": "responses.200.body (operation ManagementGroups_List)",
+    "apiVersion": "2021-04-01",
+    "verbatim": true,
+    "notes": "Extracted responses.200.body from the official spec example; values unchanged, re-serialized with 2-space indent. The Learn page https://learn.microsoft.com/en-us/rest/api/managementgroups/management-groups/list renders api-version 2020-05-01 with an identical sample response body."
+  },
+  {
+    "file": "subscriptions-list.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/examples/GetSubscriptions.json",
+    "section": "responses.200.body (operation Subscriptions_List, example GetAllSubscriptions)",
+    "apiVersion": "2022-12-01",
+    "verbatim": true,
+    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. Identical to the Sample response on https://learn.microsoft.com/en-us/rest/api/resources/subscriptions/list?view=rest-resources-2022-12-01."
+  },
+  {
+    "file": "keyvault-vault-get.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/keyvault/resource-manager/Microsoft.KeyVault/KeyVault/stable/2023-07-01/examples/getVault.json",
+    "section": "responses.200.body (operation Vaults_Get)",
+    "apiVersion": "2023-07-01",
+    "verbatim": true,
+    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. The example does not contain properties.enableRbacAuthorization."
+  },
+  {
+    "file": "role-assignments-list-for-scope.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/examples/RoleAssignments_ListForScope.json",
+    "section": "responses.200.body (operation RoleAssignments_ListForScope, title 'List role assignments for scope')",
+    "apiVersion": "2022-04-01",
+    "verbatim": true,
+    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. Example request scope parameter: subscriptions/a925f2f7-5c63-4b7b-8799-25a5f97bc3b2."
+  },
+  {
+    "file": "resource-groups-list.schema-derived.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/resources/resource-manager/Microsoft.Resources/resources/stable/2022-09-01/resources.json",
+    "section": "definitions.ResourceGroupListResult, definitions.ResourceGroup, definitions.ResourceGroupProperties",
+    "apiVersion": "2022-09-01",
+    "verbatim": false,
+    "notes": "No list example exists in the pinned spec. Built from the schema: ResourceGroupListResult {value, nextLink (readOnly, optional)}; ResourceGroup {id, name, type, properties, location (required), managedBy, tags}. Values are illustrative; the subscription id matches subscriptions-list.json. nextLink is omitted because it is optional."
+  },
+  {
+    "file": "resources-list.schema-derived.json",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/resources/resource-manager/Microsoft.Resources/resources/stable/2021-04-01/resources.json",
+    "section": "definitions.ResourceListResult, definitions.GenericResourceExpanded, definitions.GenericResource, definitions.Resource",
+    "apiVersion": "2021-04-01",
+    "verbatim": false,
+    "notes": "No list example exists in the pinned spec. Built from the schema: ResourceListResult {value, nextLink (readOnly, optional)}; Resource {id, name, type, location (optional), extendedLocation, tags}. The first item mirrors keyvault-vault-get.json; the second omits location to exercise the optional contract."
+  },
+  {
+    "file": "(paging contracts; no fixture file)",
+    "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json",
+    "section": "definitions.SubscriptionListResult; ManagementGroupListResult in management.json; RoleAssignmentListResult in authorization-RoleAssignmentsCalls.json",
+    "apiVersion": "2022-12-01 / 2021-04-01 / 2022-04-01",
+    "verbatim": false,
+    "notes": "SubscriptionListResult and RoleAssignmentListResult: {value (required), nextLink (optional, format uri)}. ManagementGroupListResult names its link '@nextLink' (readOnly). Invoke-ArmGet follows nextLink, then @nextLink."
+  }
+]

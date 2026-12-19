@@ -1,0 +1,23 @@
+{
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals(id,displayName,appId,appRoles)",
+    "value": [
+        {
+            "id": "7ea9e944-71ce-443d-811c-71e8047b557a",
+            "displayName": "Microsoft Graph",
+            "appId": "00000003-0000-0000-c000-000000000000",
+            "appRoles": [
+                {
+                    "allowedMemberTypes": [
+                        "Application"
+                    ],
+                    "description": "Allows the app to read user profiles without a signed in user.",
+                    "displayName": "Read all users' full profiles",
+                    "id": "df021288-bdef-4463-88db-98f22de89214",
+                    "isEnabled": true,
+                    "origin": "Application",
+                    "value": "User.Read.All"
+                }
+            ]
+        }
+    ]
+}

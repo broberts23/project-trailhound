@@ -1,0 +1,555 @@
+# Copyright 2026 Identity Evidence contributors
+# SPDX-License-Identifier: Apache-2.0
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'TestHelpers.ps1')
+    . (Join-Path $script:SourceRoot 'Common.ps1')
+}
+
+Describe 'Package identity' {
+    It 'pins the BloodHound commit recorded in docs/SOURCES.md' {
+        $sources = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'docs\SOURCES.md') -Raw
+        $sources | Should-MatchString ([regex]::Escape((Get-IdentitySchemaCommit)))
+    }
+
+    It 'reports the package version' {
+        Get-IdentityPackageVersion | Should-Be '0.1.0'
+    }
+
+    It 'hashes a script with lowercase SHA-256 hex' {
+        $path = Join-Path $TestDrive 'abc.txt'
+        [System.IO.File]::WriteAllBytes($path, [System.Text.Encoding]::ASCII.GetBytes('abc'))
+        Get-IdentityScriptHash -Path $path | Should-Be 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    }
+}
+
+Describe 'New-IdentitySqlConnection' {
+    It 'imports the SqlServer module when Microsoft.Data.SqlClient is not loaded' -Skip:([bool]('Microsoft.Data.SqlClient.SqlConnection' -as [type])) {
+        Mock Import-Module { throw 'SqlServer is not installed.' } -ParameterFilter { $Name -eq 'SqlServer' }
+        { New-IdentitySqlConnection -ConnectionString 'Server=sql01' } | Should-Throw -ExceptionMessage 'SqlServer is not installed.'
+        Should-Invoke Import-Module -Times 1 -Exactly -ParameterFilter { $Name -eq 'SqlServer' -and $ErrorAction -eq 'Stop' }
+    }
+}
+
+Describe 'Invoke-IdentitySql' {
+    BeforeEach {
+        $script:Connection = New-FakeSqlConnection -Result (New-TestDataTable -Rows @(@{ 
+                    Collector = 'User'
+                    Overdue   = $true 
+                }))
+        Mock New-IdentitySqlConnection { $script:Connection }
+    }
+
+    It 'runs <Statement> as a non-query and returns nothing' -ForEach @(
+        @{ Statement = 'INSERT'
+            Query    = 'INSERT INTO inventory.Run (RunId) VALUES (@RunId)' 
+        }
+        @{ Statement = 'UPDATE'
+            Query    = 'UPDATE inventory.Run SET Status = N''failed''' 
+        }
+        @{ Statement = 'MERGE'
+            Query    = 'MERGE health.Heartbeat AS target USING (SELECT 1 AS x) AS source ON 1 = 0 WHEN NOT MATCHED THEN INSERT (Collector) VALUES (N''x'')
+' 
+        }
+        @{ Statement = 'DELETE'
+            Query    = 'DELETE FROM model.FactEvidence WHERE ScopeId = @Scope' 
+        }
+        @{ Statement = 'commented INSERT'
+            Query    = "/* header */`n-- note`n  INSERT INTO model.FactDrift (ScopeId) VALUES (@Scope)" 
+        }
+    ) {
+        $result = Invoke-IdentitySql -ConnectionString 'Server=sql01' -Query $Query
+        $result | Should-BeNull
+        $script:Connection.State.NonQuery | Should-Be 1
+        $script:Connection.State.Reader | Should-Be 0
+    }
+
+    It 'returns a DataTable for <Statement>' -ForEach @(
+        @{ Statement = 'SELECT'
+            Query    = 'SELECT Collector, Overdue FROM health.Heartbeat' 
+        }
+        @{ Statement = 'DECLARE'
+            Query    = "DECLARE @result int
+`nSELECT 0 AS LockResult
+" 
+        }
+    ) {
+        $result = Invoke-IdentitySql -ConnectionString 'Server=sql01' -Query $Query
+        Should-HaveType -Expected ([System.Data.DataTable]) -Actual $result
+        $result.Rows.Count | Should-Be 1
+        $result.Rows[0].Collector | Should-Be 'User'
+        $result.Rows[0].Overdue | Should-BeTrue
+        $script:Connection.State.Reader | Should-Be 1
+    }
+
+    It 'binds named parameters and converts null to DBNull' {
+        Invoke-IdentitySql -ConnectionString 'Server=sql01' -Query 'INSERT INTO t (a, b) VALUES (@A, @B)' -Parameters @{ '@A' = 'x'
+            '@B'                                                                                                              = $null 
+        }
+        $values = $script:Connection.State.Commands[0].Parameters.Values
+        $values['@A'] | Should-Be 'x'
+        $values['@B'] | Should-Be ([DBNull]::Value)
+        $script:Connection.State.Commands[0].CommandText | Should-Be 'INSERT INTO t (a, b) VALUES (@A, @B)'
+    }
+
+    It 'opens the connection string it was given' {
+        Invoke-IdentitySql -ConnectionString 'Server=sql02;Database=IdentityEvidence' -Query 'SELECT 1 AS n' | Out-Null
+        Should-Invoke New-IdentitySqlConnection -Times 1 -Exactly -ParameterFilter { $ConnectionString -eq 'Server=sql02;Database=IdentityEvidence' }
+        $script:Connection.State.Opened | Should-Be 1
+    }
+
+    It 'closes the connection after a <Kind> failure' -ForEach @(
+        @{ Kind   = 'Reader'
+            Query = 'SELECT 1 AS n' 
+        }
+        @{ Kind   = 'NonQuery'
+            Query = 'DELETE FROM t' 
+        }
+    ) {
+        $script:Connection.State.ThrowOn = $Kind
+        { Invoke-IdentitySql -ConnectionString 'Server=sql01' -Query $Query } | Should-Throw
+        $script:Connection.State.Closed | Should-Be 1
+    }
+}
+
+Describe 'Lock-IdentityCollector' {
+    It 'returns <Expected> when sp_getapplock returns <Code>' -ForEach @(
+        @{ Code      = 0
+            Expected = $true 
+        }
+        @{ Code      = 1
+            Expected = $true 
+        }
+        @{ Code      = -1
+            Expected = $false 
+        }
+        @{ Code      = -3
+            Expected = $false 
+        }
+        @{ Code      = -999
+            Expected = $false 
+        }
+    ) {
+        Mock Invoke-IdentitySql { New-TestDataTable -Rows @(@{ LockResult = [int]$Code }) }
+        Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'User' | Should-Be $Expected
+    }
+
+    It 'requests an exclusive session lock with no wait, namespaced by collector' {
+        Mock Invoke-IdentitySql { New-TestDataTable -Rows @(@{ LockResult = 0 }) }
+        Lock-IdentityCollector -ConnectionString 'Server=sql01' -Collector 'Membership' | Out-Null
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $Parameters['@Collector'] -eq 'identity:Membership' -and
+            $Query -match "@LockMode = 'Exclusive'" -and
+            $Query -match "@LockOwner = 'Session'" -and
+            $Query -match '@LockTimeout = 0'
+        }
+    }
+}
+
+Describe 'Start-IdentityRun' {
+    BeforeEach { Mock Invoke-IdentitySql { } }
+
+    It 'inserts a running row stamped with the schema commit and package version' {
+        $runId = Start-IdentityRun -ConnectionString 'Server=sql01' -ScopeId 'contoso.local' -Collector 'User'
+        Should-HaveType -Expected ([guid]) -Actual $runId
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $Query -match "N'running'" -and
+            $Parameters['@RunId'] -eq $runId -and
+            $Parameters['@ScopeId'] -eq 'contoso.local' -and
+            $Parameters['@Collector'] -eq 'User' -and
+            $Parameters['@SchemaCommit'] -eq '4d788d206fd1ad14ed463f5723c83bf69d728796' -and
+            $Parameters['@PackageVersion'] -eq '0.1.0' -and
+            $null -eq $Parameters['@ScriptHash']
+        }
+    }
+
+    It 'records the hash of an existing script' {
+        $path = Join-Path $TestDrive 'abc.ps1'
+        [System.IO.File]::WriteAllBytes($path, [System.Text.Encoding]::ASCII.GetBytes('abc'))
+        Start-IdentityRun -ConnectionString 'Server=sql01' -ScopeId 'contoso.local' -Collector 'User' -ScriptPath $path | Out-Null
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $Parameters['@ScriptHash'] -eq 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+        }
+    }
+}
+
+Describe 'Complete-IdentityRun' {
+    BeforeEach { Mock Invoke-IdentitySql { } }
+
+    It 'marks exit code <ExitCode> as <Status> and updates the heartbeat' -ForEach @(
+        @{ ExitCode = 0
+            Status  = 'succeeded' 
+        }
+        @{ ExitCode = 1
+            Status  = 'failed' 
+        }
+    ) {
+        $runId = [guid]::NewGuid()
+        Complete-IdentityRun -ConnectionString 'Server=sql01' -RunId $runId -ExitCode $ExitCode -ObjectCount 7 -ErrorMessage 'detail'
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $Query -match 'UPDATE inventory\.Run' -and
+            $Query -match 'MERGE health\.Heartbeat' -and
+            $Parameters['@Status'] -eq $Status -and
+            $Parameters['@RunId'] -eq $runId -and
+            $Parameters['@ObjectCount'] -eq 7 -and
+            $Parameters['@ErrorMessage'] -eq 'detail'
+        }
+    }
+}
+
+Describe 'Write-IdentityDocument' {
+    It 'stores the properties as compressed JSON with the schema commit' {
+        Mock Invoke-IdentitySql { }
+        $runId = [guid]::NewGuid()
+        Write-IdentityDocument -ConnectionString 'Server=sql01' -RunId $runId -Source 'adds' -Kind 'User' -ObjectId 'S-1-5-21-1-2-3-1105' -ScopeId 'contoso.local' -Properties @{ samaccountname = 'alice'
+            enabled                                                                                                                                                                              = $true 
+        }
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $json = $Parameters['@Properties'] | ConvertFrom-Json
+            $Query -match 'INSERT INTO inventory\.Document' -and
+            $Parameters['@Properties'] -notmatch '\s' -and
+            $json.samaccountname -eq 'alice' -and $json.enabled -eq $true -and
+            $Parameters['@Kind'] -eq 'User' -and $Parameters['@Source'] -eq 'adds' -and
+            $Parameters['@SchemaCommit'] -eq '4d788d206fd1ad14ed463f5723c83bf69d728796'
+        }
+    }
+}
+
+Describe 'Publish-IdentitySnapshot' {
+    It 'merges the current snapshot pointer for one scope and kind' {
+        Mock Invoke-IdentitySql { }
+        $runId = [guid]::NewGuid()
+        Publish-IdentitySnapshot -ConnectionString 'Server=sql01' -RunId $runId -ScopeId 'contoso.local' -Kind 'Group'
+        Should-Invoke Invoke-IdentitySql -Times 1 -Exactly -ParameterFilter {
+            $Query -match 'MERGE inventory\.CurrentSnapshot' -and
+            $Parameters['@ScopeId'] -eq 'contoso.local' -and $Parameters['@Kind'] -eq 'Group' -and $Parameters['@RunId'] -eq $runId
+        }
+    }
+}
+
+Describe 'Get-LdapSearcher' {
+    It 'builds <Path> without binding' -ForEach @(
+        @{ Server      = 'dc01.contoso.local'
+            SearchBase = 'DC=contoso,DC=local'
+            UseSsl     = $true
+            Path       = 'LDAP://dc01.contoso.local:636/DC=contoso,DC=local' 
+        }
+        @{ Server      = 'dc01.contoso.local'
+            SearchBase = 'DC=contoso,DC=local'
+            UseSsl     = $false
+            Path       = 'LDAP://dc01.contoso.local:389/DC=contoso,DC=local' 
+        }
+        @{ Server      = 'dc01.contoso.local'
+            SearchBase = ''
+            UseSsl     = $true
+            Path       = 'LDAP://dc01.contoso.local:636' 
+        }
+        @{ Server      = ''
+            SearchBase = 'DC=contoso,DC=local'
+            UseSsl     = $true
+            Path       = 'LDAP://DC=contoso,DC=local' 
+        }
+        @{ Server      = ''
+            SearchBase = ''
+            UseSsl     = $false
+            Path       = 'LDAP://RootDSE' 
+        }
+    ) {
+        $searcher = Get-LdapSearcher -Filter '(objectClass=user)' -SearchBase $SearchBase -Server $Server -UseSsl:$UseSsl
+        $searcher.SearchRoot.psbase.Path | Should-Be $Path
+        $searcher.Filter | Should-Be '(objectClass=user)'
+        $searcher.PageSize | Should-Be 500
+        $searcher.SearchScope | Should-Be ([System.DirectoryServices.SearchScope]::Subtree)
+    }
+}
+
+Describe 'Invoke-LdapSearch' {
+    BeforeEach {
+        $script:Searcher = [pscustomobject]@{
+            PropertiesToLoad = [System.Collections.Specialized.StringCollection]::new()
+            SecurityMasks    = $null
+            Mode             = $null
+        }
+        $script:Searcher | Add-Member -MemberType ScriptMethod -Name FindAll -Value { $this.Mode = 'All'
+            'all-results' }
+        $script:Searcher | Add-Member -MemberType ScriptMethod -Name FindOne -Value { $this.Mode = 'One'
+            'one-result' }
+        Mock Get-LdapSearcher { $script:Searcher }
+    }
+
+    It 'forwards the search definition to the searcher wrapper' {
+        Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase 'DC=contoso,DC=local' -Server 'dc01' -UseSsl | Should-Be 'all-results'
+        Should-Invoke Get-LdapSearcher -Times 1 -Exactly -ParameterFilter {
+            $Filter -eq '(objectClass=group)' -and $SearchBase -eq 'DC=contoso,DC=local' -and $Server -eq 'dc01' -and $UseSsl
+        }
+        $script:Searcher.SecurityMasks | Should-Be 'None'
+    }
+
+    It 'loads the requested attributes and security mask' {
+        Invoke-LdapSearch -Filter '(objectClass=*)' -PropertiesToLoad ntSecurityDescriptor, objectSid -SecurityMasks Dacl | Out-Null
+        Should-BeCollection -Expected @('ntSecurityDescriptor', 'objectSid') -Actual @($script:Searcher.PropertiesToLoad)
+        $script:Searcher.SecurityMasks | Should-Be 'Dacl'
+    }
+
+    It 'uses FindOne for -First' {
+        Invoke-LdapSearch -Filter '(objectClass=domainDNS)' -First | Should-Be 'one-result'
+        $script:Searcher.Mode | Should-Be 'One'
+    }
+
+    It 'passes security mask text <Mask> that the real DirectorySearcher accepts' -ForEach @(
+        @{ Mask      = 'None'
+            Expected = [System.DirectoryServices.SecurityMasks]::None 
+        }
+        @{ Mask      = 'Owner, Dacl'
+            Expected = [System.DirectoryServices.SecurityMasks]'Owner, Dacl' 
+        }
+    ) {
+        $real = [System.DirectoryServices.DirectorySearcher]::new()
+        $real.SecurityMasks = $Mask
+        $real.SecurityMasks | Should-Be $Expected
+    }
+}
+
+Describe 'Get-LdapProperty' {
+    BeforeAll {
+        $script:SidBytes = ConvertTo-SidBytes 'S-1-5-21-1111111111-2222222222-3333333333-1105'
+        $script:Result = New-LdapSearchResult @{
+            sAMAccountName       = 'alice'
+            objectSid            = $script:SidBytes
+            servicePrincipalName = @('HTTP/web01.contoso.local', 'HTTP/web01')
+            userAccountControl   = 512
+        }
+    }
+
+    It 'returns no value for an attribute the result does not carry' {
+        @(Get-LdapProperty $script:Result 'operatingSystem').Count | Should-Be 0
+    }
+
+    It 'matches attribute names case-insensitively, as ResultPropertyCollection does' {
+        Get-LdapProperty $script:Result 'SAMACCOUNTNAME' | Should-Be 'alice'
+    }
+
+    It 'returns a single octet-string value as an intact byte array' {
+        $value = Get-LdapProperty $script:Result 'objectSid'
+        Should-HaveType -Expected ([byte[]]) -Actual $value
+        ([System.Security.Principal.SecurityIdentifier]::new($value, 0)).Value | Should-Be 'S-1-5-21-1111111111-2222222222-3333333333-1105'
+    }
+
+    It 'returns every value of a multi-valued attribute' {
+        Should-BeCollection -Expected @('HTTP/web01.contoso.local', 'HTTP/web01') -Actual @(Get-LdapProperty $script:Result 'servicePrincipalName')
+    }
+
+    It 'returns ADSTYPE_INTEGER values as Int32' {
+        Should-HaveType -Expected ([int]) -Actual (Get-LdapProperty $script:Result 'userAccountControl')
+    }
+}
+
+Describe 'ConvertFrom-LdapSid' {
+    It 'converts one String(Sid) value to SDDL form' {
+        ConvertFrom-LdapSid (ConvertTo-SidBytes 'S-1-5-32-544') | Should-Be 'S-1-5-32-544'
+    }
+
+    It 'converts every value of a multi-valued String(Sid) attribute' {
+        $result = New-LdapSearchResult @{ sIDHistory = @((ConvertTo-SidBytes 'S-1-5-21-4-5-6-1105'), (ConvertTo-SidBytes 'S-1-5-21-7-8-9-1106')) }
+        Should-BeCollection -Expected @('S-1-5-21-4-5-6-1105', 'S-1-5-21-7-8-9-1106') -Actual @(ConvertFrom-LdapSid (Get-LdapProperty $result 'sIDHistory'))
+    }
+
+    It 'returns no value for a missing attribute' {
+        @(ConvertFrom-LdapSid $null).Count | Should-Be 0
+    }
+}
+
+Describe 'ConvertTo-FileTimeUtc' {
+    It 'returns null for <Case>' -ForEach @(
+        @{ Case   = 'a missing value'
+            Value = $null 
+        }
+        @{ Case   = 'zero'
+            Value = [long]0 
+        }
+        @{ Case   = 'a value past DateTime.MaxValue'
+            Value = [long]::MaxValue 
+        }
+    ) {
+        ConvertTo-FileTimeUtc $Value | Should-BeNull
+    }
+
+    It 'converts a FILETIME large integer to round-trip UTC text' {
+        ConvertTo-FileTimeUtc ([long]116444736000000000) | Should-Be '1970-01-01T00:00:00.0000000Z'
+    }
+}
+
+Describe 'Get-OptionalProperty' {
+    It 'returns a property that exists' {
+        Get-OptionalProperty ([pscustomobject]@{ a = 'x' }) 'a' | Should-Be 'x'
+    }
+
+    It 'returns no value for a property that is absent, without a strict-mode error' {
+        Set-StrictMode -Version 3.0
+        @(Get-OptionalProperty ([pscustomobject]@{ a = 'x' }) 'b').Count | Should-Be 0
+    }
+
+    It 'returns no value for a null object' {
+        @(Get-OptionalProperty $null 'a').Count | Should-Be 0
+    }
+
+    It 'returns a property whose value is null' {
+        $value = Get-OptionalProperty ([pscustomobject]@{ a = $null }) 'a'
+        $value | Should-BeNull
+    }
+
+    It 'enumerates a collection value' {
+        Should-BeCollection -Expected @(1, 2) -Actual @(Get-OptionalProperty ([pscustomobject]@{ a = @(1, 2) }) 'a')
+    }
+}
+
+Describe 'Client credential tokens' {
+    BeforeAll {
+        $script:TokenResponse = Read-JsonFixture 'graph/token-client-credentials.json'
+    }
+
+    BeforeEach {
+        $script:SavedEnvironment = @{}
+        foreach ($name in 'ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET') {
+            $script:SavedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+        }
+        $env:ENTRA_TENANT_ID = '11111111-2222-3333-4444-555555555555'
+        $env:ENTRA_CLIENT_ID = '66666666-7777-8888-9999-000000000000'
+        $env:ENTRA_CLIENT_SECRET = 'not-a-real-secret'
+        Mock Invoke-RestMethod { $script:TokenResponse }
+    }
+
+    AfterEach {
+        foreach ($name in $script:SavedEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $script:SavedEnvironment[$name])
+        }
+    }
+
+    It '<Function> posts a client credentials grant for <Scope>' -ForEach @(
+        @{ Function = 'Get-EntraToken'
+            Scope   = 'https://graph.microsoft.com/.default' 
+        }
+        @{ Function = 'Get-ArmToken'
+            Scope   = 'https://management.azure.com/.default' 
+        }
+    ) {
+        & $Function | Should-Be $script:TokenResponse.access_token
+        Should-Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'Post' -and
+            $Uri -eq 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token' -and
+            $Body.grant_type -eq 'client_credentials' -and
+            $Body.scope -eq $Scope -and
+            $Body.client_id -eq '66666666-7777-8888-9999-000000000000' -and
+            $Body.client_secret -eq 'not-a-real-secret'
+        }
+    }
+
+    It 'Get-EntraToken refuses to run without <Missing>' -ForEach @(
+        @{ Missing = 'ENTRA_TENANT_ID' }
+        @{ Missing = 'ENTRA_CLIENT_ID' }
+        @{ Missing = 'ENTRA_CLIENT_SECRET' }
+    ) {
+        [Environment]::SetEnvironmentVariable($Missing, $null)
+        { Get-EntraToken } | Should-Throw -ExceptionMessage 'ENTRA_TENANT_ID, ENTRA_CLIENT_ID, and ENTRA_CLIENT_SECRET are required.'
+        Should-Invoke Invoke-RestMethod -Times 0
+    }
+}
+
+Describe 'Invoke-GraphGet' {
+    BeforeAll {
+        $script:FirstPage = Read-JsonFixture 'graph/paging-first-page.json'
+        $script:LastPage = Read-JsonFixture 'graph/applications-list.json'
+    }
+
+    It 'follows @odata.nextLink until a page has none' {
+        Mock Invoke-RestMethod { $script:LastPage } -ParameterFilter { $Uri -eq $script:FirstPage.'@odata.nextLink' }
+        Mock Invoke-RestMethod { $script:FirstPage } -ParameterFilter { $Uri -eq 'https://graph.microsoft.com/v1.0/applications' }
+        $items = @(Invoke-GraphGet -Token 'token-value' -Uri 'https://graph.microsoft.com/v1.0/applications')
+        $items.Count | Should-Be 2
+        $items[0].id | Should-Be '000101ef-c7d0-47a0-83bd-d234347da0f3'
+        $items[1].displayName | Should-Be 'My app'
+        Should-Invoke Invoke-RestMethod -Times 2 -Exactly -ParameterFilter { $Headers.Authorization -eq 'Bearer token-value' }
+    }
+
+    It 'returns nothing for an empty collection' {
+        Mock Invoke-RestMethod { '{"@odata.context":"https://graph.microsoft.com/v1.0/$metadata#groups","value":[]}' | ConvertFrom-Json }
+        @(Invoke-GraphGet -Token 't' -Uri 'https://graph.microsoft.com/v1.0/groups').Count | Should-Be 0
+    }
+
+    It 'returns a single entity response as one item' {
+        $entity = Read-JsonFixture 'graph/serviceprincipal-get-approles.json'
+        Mock Invoke-RestMethod { $entity }
+        $items = @(Invoke-GraphGet -Token 't' -Uri 'https://graph.microsoft.com/v1.0/servicePrincipals/x')
+        $items.Count | Should-Be 1
+        $items[0].appId | Should-Be '00000003-0000-0000-c000-000000000000'
+    }
+}
+
+Describe 'Invoke-ArmGet' {
+    It 'follows nextLink until a page omits it' {
+        $first = Read-JsonFixture 'arm/subscriptions-list.json'
+        Mock Invoke-RestMethod { New-ODataPage } -ParameterFilter { $Uri.OriginalString -eq 'http://nextlink' }
+        Mock Invoke-RestMethod { $first } -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/subscriptions?api-version=2022-12-01' }
+        $items = @(Invoke-ArmGet -Token 'arm-token' -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01')
+        $items.Count | Should-Be 2
+        $items[1].subscriptionId | Should-Be '72ac930a-f34e-42d8-b06d-dc2a9e12ed71'
+        Should-Invoke Invoke-RestMethod -Times 2 -Exactly -ParameterFilter { $Headers.Authorization -eq 'Bearer arm-token' }
+    }
+
+    It 'stops at a null @nextLink, as management groups return it' {
+        $groups = Read-JsonFixture 'arm/management-groups-list.json'
+        Mock Invoke-RestMethod { $groups }
+        @(Invoke-ArmGet -Token 't' -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01').Count | Should-Be 2
+        Should-Invoke Invoke-RestMethod -Times 1 -Exactly
+    }
+
+    It 'follows a non-null @nextLink' {
+        Mock Invoke-RestMethod { New-ODataPage -Value @([pscustomobject]@{ id = 'b' }) } -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/next' }
+        Mock Invoke-RestMethod { New-ODataPage -Value @([pscustomobject]@{ id = 'a' }) -NextLinkName '@nextLink' -NextLink 'https://management.azure.com/next' } -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/first' }
+        Should-BeCollection -Expected @('a', 'b') -Actual @((Invoke-ArmGet -Token 't' -Uri 'https://management.azure.com/first').id)
+    }
+}
+
+Describe 'ConvertTo-IdentityHealthHtml' {
+    It 'renders one encoded row per collector' {
+        $rows = (New-TestDataTable -Rows @(
+                [ordered]@{ Collector = 'User'
+                    CronHint          = 'daily 02:00'
+                    LastSuccess       = [datetime]'2026-12-19T02:00:00'
+                    LastFailure       = $null
+                    LastObjectCount   = 1842
+                    LastExitCode      = 0
+                    Overdue           = $false
+                    Detail            = '<script>alert(1)</script>' 
+                }
+            )).Rows
+        $html = ConvertTo-IdentityHealthHtml -Rows @($rows)
+        $html | Should-MatchString '<td>User</td><td>daily 02:00</td>'
+        $html | Should-MatchString '<td>1842</td><td>0</td><td>False</td>'
+        $html | Should-MatchString '&lt
+script&gt
+alert\(1\)&lt
+/script&gt
+'
+        $html | Should-NotMatchString '<script>'
+    }
+
+    It 'renders a null column as an empty cell' {
+        $rows = (New-TestDataTable -Rows @(
+                [ordered]@{ Collector = 'Laps'
+                    CronHint          = 'daily 03:40'
+                    LastSuccess       = $null
+                    LastFailure       = $null
+                    LastObjectCount   = $null
+                    LastExitCode      = $null
+                    Overdue           = $true
+                    Detail            = $null 
+                }
+            )).Rows
+        ConvertTo-IdentityHealthHtml -Rows @($rows) | Should-MatchString '<td>Laps</td><td>daily 03:40</td><td></td><td></td><td></td><td></td><td>True</td><td></td>'
+    }
+
+    It 'renders an empty table without rows' {
+        ConvertTo-IdentityHealthHtml | Should-MatchString '</tr></table>'
+    }
+}

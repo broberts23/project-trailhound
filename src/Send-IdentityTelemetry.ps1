@@ -14,14 +14,14 @@ $rows = Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
 SELECT Collector, LastSuccess, LastFailure, LastObjectCount, LastExitCode, Overdue, Detail
 FROM health.Heartbeat
 "@
-$records = foreach ($row in $rows.Rows) {
+$records = @(foreach ($row in $rows.Rows) {
     @{
         timeUnixNano = [string]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() * 1000000)
         severityText = if ([int]$row.Overdue -eq 1 -or ([string]$row.LastExitCode -ne '' -and [int]$row.LastExitCode -ne 0)) { 'WARN' } else { 'INFO' }
         body = @{ stringValue = "$($row.Collector) overdue=$($row.Overdue) exit=$($row.LastExitCode) objects=$($row.LastObjectCount) $($row.Detail)" }
     }
-}
-$payload = @{ resourceLogs = @(@{ scopeLogs = @(@{ logRecords = @($records) }) }) } | ConvertTo-Json -Depth 8
+})
+$payload = @{ resourceLogs = @(@{ scopeLogs = @(@{ logRecords = $records }) }) } | ConvertTo-Json -Depth 8
 try {
     Invoke-RestMethod -Method Post -Uri $OtlpEndpoint -ContentType 'application/json' -Body $payload | Out-Null
 }

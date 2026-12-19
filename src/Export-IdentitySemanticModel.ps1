@@ -38,7 +38,8 @@ $dnToSid = @{}
 $principals = Invoke-IdentitySql -ConnectionString $ConnectionString -Query "SELECT ObjectId, Properties FROM model.DimPrincipal WHERE ScopeId = @Scope" -Parameters @{ '@Scope' = $Scope }
 foreach ($row in $principals.Rows) {
     $props = $row.Properties | ConvertFrom-Json
-    if ($props.distinguishedname) { $dnToSid[[string]$props.distinguishedname] = [string]$row.ObjectId }
+    $dn = Get-OptionalProperty $props 'distinguishedname'
+    if ($dn) { $dnToSid[[string]$dn] = [string]$row.ObjectId }
 }
 
 $privilegedRids = @('512', '519', '544', '518', '548', '549', '551', '526', '527')
@@ -136,7 +137,7 @@ INSERT INTO model.FactRoleAssignment (ScopeId, PrincipalId, RoleId, AssignmentSc
 VALUES (@Scope, @Principal, @RoleId, @AssignmentScope, @State, @Plane, @RunId)
 "@ -Parameters @{
                 '@Scope' = $Scope; '@Principal' = [string]$props.principalId; '@RoleId' = $roleId
-                '@AssignmentScope' = [string]$(if ($props.directoryScopeId) { $props.directoryScopeId } else { $props.scope })
+                '@AssignmentScope' = [string]$(if (Get-OptionalProperty $props 'directoryScopeId') { $props.directoryScopeId } else { Get-OptionalProperty $props 'scope' })
                 '@State' = $state; '@Plane' = $plane; '@RunId' = $row.RunId
             } | Out-Null
         }
@@ -151,7 +152,7 @@ VALUES (@Scope, @RoleId, @PolicyId, @Rules, @RunId)
         }
         { $_ -in @('DcProtocol', 'HostProtocol') } {
             foreach ($control in @('ldapsigning', 'ldapsepa', 'ldapavailable', 'ldapsavailable', 'strongcertificatebindingenforcement', 'certificatemappingmethods', 'ntlmminserversec', 'ntlmminclientsec', 'lmcompatibilitylevel', 'requiresecuritysignature', 'enablesecuritysignature', 'restrictoutboundntlm', 'restrictreceivingntlm', 'webclientrunning')) {
-                $value = $props.$control
+                $value = Get-OptionalProperty $props $control
                 if ($null -eq $value -or [string]$value -eq '') { continue }
                 Invoke-IdentitySql -ConnectionString $ConnectionString -Query @"
 INSERT INTO model.FactProtocol (ScopeId, Computer, ControlName, ControlValue, RunId)

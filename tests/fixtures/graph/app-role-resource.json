@@ -1,0 +1,9 @@
+{
+  "allowedMemberTypes": ["String"],
+  "description": "String",
+  "displayName": "String",
+  "id": "Guid",
+  "isEnabled": true,
+  "origin": "String",
+  "value": "String"
+}

@@ -1,0 +1,18 @@
+{
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals(id,displayName)",
+    "@odata.count": 3,
+    "value": [
+        {
+            "id": "c4ca17b7-4f3e-4c3a-b884-bfa4100c745d",
+            "displayName": "Box"
+        },
+        {
+            "id": "b5966bf3-e895-4f01-ae19-64f434c35b58",
+            "displayName": "LinkedIn"
+        },
+        {
+            "id": "ed17bd95-fbef-43eb-abea-9496e46eee42",
+            "displayName": "BrowserStack"
+        }
+    ]
+}

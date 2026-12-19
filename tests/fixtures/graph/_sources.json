@@ -1,0 +1,191 @@
+[
+  {
+    "file": "token-client-credentials.json",
+    "url": "https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow",
+    "section": "Get a token > Successful response",
+    "verbatim": true,
+    "notes": "access_token value ends with '...' inside the JSON string exactly as documented (doc abbreviates the token); left as-is."
+  },
+  {
+    "file": "users-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/user-list?view=graph-rest-1.0",
+    "section": "Example 8: Get guest (B2B) users from a specific tenant or domain by userPrincipalName > Response",
+    "verbatim": true,
+    "notes": "Request: GET /users?$select=id,displayName,mail,identities&$filter=endsWith(userPrincipalName,'%23EXT%23@contoso.com')&$count=true. Chosen because it uses $select and includes id. Doc notes the response might be shortened for readability. Verified identical to microsoftgraph/microsoft-graph-docs-contrib source."
+  },
+  {
+    "file": "users-list-all.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/user-list?view=graph-rest-1.0",
+    "section": "Example 1: Get all users > Response",
+    "verbatim": true,
+    "notes": "Request: GET /users (no $select; default property set). Doc notes the response might be shortened for readability."
+  },
+  {
+    "file": "groups-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/group-list?view=graph-rest-1.0",
+    "section": "Example 1: Get a list of groups > Response",
+    "verbatim": true,
+    "notes": "Request: GET /groups."
+  },
+  {
+    "file": "group-members-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/group-list-members?view=graph-rest-1.0",
+    "section": "Example 1: Get the direct membership in a group > Response",
+    "verbatim": true,
+    "notes": "Request: GET /groups/02bd9fd6-8f93-4758-87c3-1fb73740a315/members."
+  },
+  {
+    "file": "group-owners-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/group-list-owners?view=graph-rest-1.0",
+    "section": "Example > Response",
+    "verbatim": true,
+    "notes": "Request: GET /groups/02bd9fd6-8f93-4758-87c3-1fb73740a315/owners."
+  },
+  {
+    "file": "organization-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/organization-list?view=graph-rest-1.0",
+    "section": "Example > Response",
+    "verbatim": true,
+    "notes": "Request: GET /organization."
+  },
+  {
+    "file": "devices-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/device-list?view=graph-rest-1.0",
+    "section": "Example 1: Get a list of devices > Response",
+    "verbatim": true,
+    "notes": "Request: GET /devices."
+  },
+  {
+    "file": "applications-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/application-list?view=graph-rest-1.0",
+    "section": "Example 1: Get the list of applications > Response",
+    "verbatim": true,
+    "notes": "Request: GET /applications. Documented example contains only appId, identifierUris, displayName, publisherDomain, signInAudience (no id, no passwordCredentials)."
+  },
+  {
+    "file": "password-credential-resource.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/resources/passwordcredential?view=graph-rest-1.0",
+    "section": "JSON representation",
+    "verbatim": true,
+    "notes": "Type-placeholder representation (values are type names such as \"String (timestamp)\"), not a real response."
+  },
+  {
+    "file": "federated-identity-credential-resource.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/resources/federatedidentitycredential?view=graph-rest-1.0",
+    "section": "JSON representation",
+    "verbatim": true,
+    "notes": "Type-placeholder representation. The documented JSON representation omits 'id' even though the Properties table lists id (String, Required, Read-only)."
+  },
+  {
+    "file": "serviceprincipals-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list?view=graph-rest-1.0",
+    "section": "Example 1: Get a list of service principals > Response",
+    "verbatim": true,
+    "notes": "Request: GET /servicePrincipals. Documented example has no @odata.context and no id/appId (only accountEnabled, displayName, servicePrincipalType, signInAudience)."
+  },
+  {
+    "file": "serviceprincipals-list-select-id.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list?view=graph-rest-1.0",
+    "section": "Example 5: Get service principals with less than two owners > Response",
+    "verbatim": true,
+    "notes": "Request: GET /serviceprincipals?$filter=owners/$count eq 0 or owners/$count eq 1&$count=true&$select=id,displayName. Extracted from GitHub doc source; trailing whitespace on lines trimmed."
+  },
+  {
+    "file": "serviceprincipal-get-approles.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/serviceprincipal-get?view=graph-rest-1.0",
+    "section": "Example 2: Retrieve the specific properties of a service principal > Response",
+    "verbatim": true,
+    "notes": "Single-entity GET (not a collection) of the Microsoft Graph service principal with appRoles and oauth2PermissionScopes. appId 00000003-0000-0000-c000-000000000000, displayName 'Microsoft Graph'. Doc's @odata.context mentions publishedPermissionScopes although the body uses oauth2PermissionScopes; kept verbatim. Trailing whitespace trimmed."
+  },
+  {
+    "file": "serviceprincipals-filter-msgraph-approles.json",
+    "url": "https://learn.microsoft.com/en-us/graph/permissions-grant-via-msgraph",
+    "section": "Step 1: Get the app roles of the resource service principal > Response",
+    "verbatim": true,
+    "notes": "Request: GET /servicePrincipals?$filter=appId eq '00000003-0000-0000-c000-000000000000'&$select=id,displayName,appId,appRoles. The doc's status line reads 'HTTP/1.1 201 Created' for this GET (doc error); only the body is saved. Doc marks the response truncated."
+  },
+  {
+    "file": "app-role-resource.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/resources/approle?view=graph-rest-1.0",
+    "section": "JSON representation",
+    "verbatim": true,
+    "notes": "Type-placeholder representation; isEnabled is shown as literal true."
+  },
+  {
+    "file": "serviceprincipal-approleassignments-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list-approleassignments?view=graph-rest-1.0",
+    "section": "Example > Response",
+    "verbatim": true,
+    "notes": "Request: GET /servicePrincipals/00063ffc-54e9-405d-b8f3-56124728e051/appRoleAssignments."
+  },
+  {
+    "file": "role-definitions-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-1.0",
+    "section": "Example 1: Retrieve role definitions for the directory provider > Response",
+    "verbatim": true,
+    "notes": "Request: GET /roleManagement/directory/roleDefinitions."
+  },
+  {
+    "file": "role-assignments-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignments?view=graph-rest-1.0",
+    "section": "Example 2: Request using a filter on principalId > Response",
+    "verbatim": true,
+    "notes": "Request: GET /roleManagement/directory/roleAssignments?$filter = principalId eq '5bde3e51-d13b-4db1-9948-fe4b109d11a7'."
+  },
+  {
+    "file": "role-assignments-list-expand-principal.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignments?view=graph-rest-1.0",
+    "section": "Example 1: Request using a filter on roleDefinitionId and expand the principal object > Response",
+    "verbatim": false,
+    "notes": "Request: GET /roleManagement/directory/roleAssignments?$filter=roleDefinitionId eq '62e90394-69f5-4237-9190-012177145e10'&$expand=principal. The documented body is invalid JSON: each of the three principal objects ends with '\"userType\": \"...\",' followed by a whitespace-only line (truncation residue). Removed only those three trailing commas and the whitespace-only lines. No values changed."
+  },
+  {
+    "file": "role-eligibility-schedule-instances-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleeligibilityscheduleinstances?view=graph-rest-1.0",
+    "section": "Examples > Response",
+    "verbatim": true,
+    "notes": "Request: GET /roleManagement/directory/roleEligibilityScheduleInstances."
+  },
+  {
+    "file": "role-management-policy-assignments-expand-policy.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/policyroot-list-rolemanagementpolicyassignments?view=graph-rest-1.0",
+    "section": "Example 2: Retrieve details of all role management policy assignments in PIM for Microsoft Entra roles and expand the policy and its associated rules > Response",
+    "verbatim": true,
+    "notes": "Request: GET /policies/roleManagementPolicyAssignments?$filter=scopeId eq '/' and scopeType eq 'DirectoryRole' and roleDefinitionId eq '62e90394-69f5-4237-9190-012177145e10'&$expand=policy($expand=rules). 1 assignment, 17 rules covering Expiration, Enablement, Notification, Approval and AuthenticationContext rule types."
+  },
+  {
+    "file": "role-assignment-schedule-instances-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignmentscheduleinstances?view=graph-rest-1.0",
+    "section": "Examples > Response",
+    "verbatim": true,
+    "notes": "Request: GET /roleManagement/directory/roleAssignmentScheduleInstances."
+  },
+  {
+    "file": "user-registration-details-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/authenticationmethodsroot-list-userregistrationdetails?view=graph-rest-1.0",
+    "section": "Examples > Response",
+    "verbatim": true,
+    "notes": "Request: GET /reports/authenticationMethods/userRegistrationDetails. methodsRegistered values present in the example: microsoftAuthenticatorPush, mobilePhone, softwareOneTimePasscode."
+  },
+  {
+    "file": "conditional-access-policies-list.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/conditionalaccessroot-list-policies?view=graph-rest-1.0",
+    "section": "Example > Response",
+    "verbatim": true,
+    "notes": "Request: GET /identity/conditionalAccess/policies. Both policies have non-null grantControls; clientAppTypes is [\"all\"] in both."
+  },
+  {
+    "file": "paging-first-page.json",
+    "url": "https://learn.microsoft.com/en-us/graph/api/application-list?view=graph-rest-1.0",
+    "section": "Example 6: Get the applications with identifierUris using the API scheme > Response",
+    "verbatim": true,
+    "notes": "The 'Paging Microsoft Graph data in your app' page (https://learn.microsoft.com/en-us/graph/paging) shows only a one-line @odata.nextLink fragment, not a full response body, so this full collection response containing @odata.nextLink was taken from the List applications page instead."
+  },
+  {
+    "file": "msgraph-application-permission-ids.json",
+    "url": "https://learn.microsoft.com/graph/permissions-reference#all-permissions",
+    "section": "All permissions > Directory.ReadWrite.All, Mail.ReadWrite (Application column)",
+    "verbatim": true,
+    "notes": "Directory.ReadWrite.All '| Identifier | 19dbc75e-c2e2-444c-a770-ec69d8559fc7 | c5366453-9fb0-48a5-a156-24f0c49a4b84 |'; Mail.ReadWrite '| Identifier | e2a3a72e-5f79-4c64-b1b1-878b674786c9 | 024d486e-b451-40bb-833d-3e66d98c5c73 |'. The appRoleId in serviceprincipal-approleassignments-list.json is the Mail.ReadWrite application permission."
+  }
+]

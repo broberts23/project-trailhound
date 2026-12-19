@@ -37,9 +37,9 @@ SELECT LastSuccess FROM health.Heartbeat WHERE Collector = @Collector
         $overdue = [bool]$item.enabled
     }
     else {
-        $last = [datetime]$beat.Rows[0].LastSuccess
+        $last = [datetime]::SpecifyKind($beat.Rows[0].LastSuccess, [System.DateTimeKind]::Utc)
         $hours = [int]($item.intervalHours)
-        if ((Get-Date).ToUniversalTime() -gt $last.ToUniversalTime().AddHours($hours).AddMinutes([int]$item.graceMinutes)) {
+        if ((Get-Date).ToUniversalTime() -gt $last.AddHours($hours).AddMinutes([int]$item.graceMinutes)) {
             $overdue = $true
             $detail = "Last success $last is outside the schedule plus grace."
         }

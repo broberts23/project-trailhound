@@ -1,0 +1,10 @@
+[
+  {
+    "file": "logs-request-example.json",
+    "url": "https://github.com/open-telemetry/opentelemetry-proto/blob/0373fe874d44dc914aff4d7e9bc1e064d4a10a50/examples/logs.json",
+    "section": "examples/logs.json (ExportLogsServiceRequest, OTLP/HTTP JSON Protobuf Encoding)",
+    "apiVersion": "OTLP/HTTP v1 (/v1/logs)",
+    "verbatim": true,
+    "notes": "Byte-for-byte copy of the raw file at the pinned commit. Encoding rules: https://github.com/open-telemetry/opentelemetry-proto/blob/0373fe874d44dc914aff4d7e9bc1e064d4a10a50/docs/specification.md#json-protobuf-encoding"
+  }
+]

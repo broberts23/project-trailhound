@@ -1,0 +1,139 @@
+{
+  "LDAPServerIntegrity": {
+    "path": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters",
+    "valueName": "LDAPServerIntegrity",
+    "type": "DWORD",
+    "allowedValues": { "1": "None", "2": "Require Signing" },
+    "url": "https://support.microsoft.com/en-us/topic/2020-2023-and-2024-ldap-channel-binding-and-ldap-signing-requirements-for-windows-kb4520412-ef185fb8-00f7-167d-744c-f299a66fc00a",
+    "verbatim": "Registry Setting: LDAPServerIntegrity | DataType: DWORD | Registry Path: HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters (three consecutive bullets, joined with ' | ')",
+    "secondaryUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/enable-ldap-signing-in-windows-server",
+    "secondaryVerbatim": "LDAPServerIntegrity registry entry of the REG_DWORD type",
+    "notes": "KB4520412 mapping table: '| None | 1 |', '| Require Signing | 2 |'. The AD LDS troubleshooting article (key ...\\Services\\<InstanceName>\\Parameters) states '0: Signing is disabled. 2: Signing is enabled.' The meaning of 0 vs 1 therefore differs between the two sources; 2 means signing required in both."
+  },
+  "LdapEnforceChannelBinding": {
+    "path": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters",
+    "valueName": "LdapEnforceChannelBinding",
+    "type": "DWORD",
+    "allowedValues": { "0": "Never", "1": "When Supported", "2": "Always" },
+    "url": "https://support.microsoft.com/en-us/topic/2020-2023-and-2024-ldap-channel-binding-and-ldap-signing-requirements-for-windows-kb4520412-ef185fb8-00f7-167d-744c-f299a66fc00a",
+    "verbatim": "Registry Setting: LdapEnforceChannelBinding | DataType: DWORD | Registry Path: HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters (three consecutive bullets, joined with ' | ')",
+    "notes": "Mapping table: '| Never | 0 |', '| When Supported | 1 |', '| Always | 2 |'."
+  },
+  "StrongCertificateBindingEnforcement": {
+    "path": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Kdc",
+    "valueName": "StrongCertificateBindingEnforcement",
+    "type": "REG_DWORD",
+    "allowedValues": {
+      "0": "Disables strong certificate mapping check. Not recommended because this will disable all security enhancements.",
+      "1": "Checks if there is a strong certificate mapping. If yes, authentication is allowed. Otherwise, the KDC will check if the certificate has the new SID extension and validate it. If this extension is not present, authentication is allowed if the user account predates the certificate.",
+      "2": "Checks if there's a strong certificate mapping. If yes, authentication is allowed. Otherwise, the KDC will check if the certificate has the new SID extension and validate it. If this extension is not present, authentication is denied."
+    },
+    "url": "https://support.microsoft.com/en-us/topic/kb5014754-certificate-based-authentication-changes-on-windows-domain-controllers-ad2c23b0-15d8-4340-a468-4d4f3b188f16",
+    "verbatim": "| Registry Subkey | HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Kdc | ... | Value | StrongCertificateBindingEnforcement | | Data Type | REG_DWORD |",
+    "notes": "KB5014754: 'This registry key will be unsupported after installing updates for Windows released on September 9, 2025.' The FAQ maps 1 to 'Compatibility mode' and 2 to 'Enforcement'."
+  },
+  "CertificateMappingMethods": {
+    "path": "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\SecurityProviders\\Schannel",
+    "valueName": "CertificateMappingMethods",
+    "type": "DWORD",
+    "allowedValues": {
+      "0x0001": "Subject/Issuer certificate mapping (weak – Disabled by default)",
+      "0x0002": "Issuer certificate mapping (weak – Disabled by default)",
+      "0x0004": "UPN certificate mapping (weak – Disabled by default)",
+      "0x0008": "S4U2Self certificate mapping (strong)",
+      "0x0010": "S4U2Self explicit certificate mapping (strong)"
+    },
+    "isBitmask": true,
+    "url": "https://support.microsoft.com/en-us/topic/kb5014754-certificate-based-authentication-changes-on-windows-domain-controllers-ad2c23b0-15d8-4340-a468-4d4f3b188f16",
+    "verbatim": "The SChannel registry key default was 0x1F and is now 0x18.",
+    "notes": "KB5014754 'SChannel registry key' table prints 'Data Type | DWORD' (not 'REG_DWORD'). 'The bitmasked sum of the selected options determines the list of certificate mapping methods that are available.'"
+  },
+  "NtlmMinServerSec": {
+    "path": null,
+    "pathNotFound": true,
+    "userPath": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0",
+    "valueName": "NtlmMinServerSec",
+    "type": "REG_DWORD (locally observed only; not documented)",
+    "allowedValues": { "0": "None", "524288": "Require NTLMv2 session security", "536870912": "Require 128-bit encryption (Default)", "537395200": "Require NTLM and 128-bit encryption" },
+    "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions",
+    "section": "NetworkSecurity_MinimumSessionSecurityForNTLMSSPBasedServers",
+    "notes": "Values come from the Policy CSP. No official Learn page states the registry path; only Microsoft Q&A community posts mention Lsa\\MSV1_0. Local observation on this host (Windows 10.0.26300): HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0 contains 'NtlmMinServerSec (DWord) = 536870912'. That is an observation, not a documented contract."
+  },
+  "NtlmMinClientSec": {
+    "path": null,
+    "pathNotFound": true,
+    "userPath": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0",
+    "valueName": "NtlmMinClientSec",
+    "type": "REG_DWORD (locally observed only; not documented)",
+    "allowedValues": { "0": "None", "524288": "Require NTLMv2 session security", "536870912": "Require 128-bit encryption (Default)", "537395200": "Require NTLM and 128-bit encryption" },
+    "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions",
+    "section": "NetworkSecurity_MinimumSessionSecurityForNTLMSSPBasedClients",
+    "notes": "Same as NtlmMinServerSec. Local observation: 'NtlmMinClientSec (DWord) = 536870912' under Lsa\\MSV1_0."
+  },
+  "RestrictSendingNTLMTraffic": {
+    "path": null,
+    "pathNotFound": true,
+    "userPath": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0",
+    "valueName": "RestrictSendingNTLMTraffic",
+    "type": null,
+    "allowedValues": { "0": "Allow all", "1": "Deny all domain accounts", "2": "Deny all accounts" },
+    "allowedValuesSource": "Policy CSP NetworkSecurity_RestrictNTLM_OutgoingNTLMTrafficToRemoteServers (as printed)",
+    "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions",
+    "policyUrl": "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/network-security-restrict-ntlm-outgoing-ntlm-traffic-to-remote-servers",
+    "notes": "Location NOT verified: no official page names the registry key or value type; the Learn search index returns only community Q&A for this value name. The value was not present on the local host (policy not configured), so it could not be observed either. Inconsistency: the Policy CSP prints the outgoing setting's labels as 'Allow all / Deny all domain accounts / Deny all accounts', while the security-policy page lists the options 'Allow all', 'Audit all' and 'Deny all'."
+  },
+  "RestrictReceivingNTLMTraffic": {
+    "path": null,
+    "pathNotFound": true,
+    "userPath": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0",
+    "valueName": "RestrictReceivingNTLMTraffic",
+    "type": null,
+    "allowedValues": { "0": "Allow all", "1": "Deny all domain accounts", "2": "Deny all accounts" },
+    "allowedValuesSource": "Policy CSP NetworkSecurity_RestrictNTLM_IncomingNTLMTraffic",
+    "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions",
+    "policyUrl": "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/network-security-restrict-ntlm-incoming-ntlm-traffic",
+    "notes": "Location NOT verified, for the same reasons as RestrictSendingNTLMTraffic. Not present on the local host."
+  },
+  "LmCompatibilityLevel": {
+    "path": "HKLM\\System\\CurrentControlSet\\Control\\Lsa",
+    "valueName": "LmCompatibilityLevel",
+    "type": null,
+    "typeNotes": "The security-policy page does not state the registry data type. The Policy CSP gives format 'int' with default 3.",
+    "allowedValues": {
+      "0": "Send LM & NTLM responses",
+      "1": "Send LM & NTLM – use NTLMv2 session security if negotiated",
+      "2": "Send NTLM response only",
+      "3": "Send NTLMv2 response only",
+      "4": "Send NTLMv2 response only. Refuse LM",
+      "5": "Send NTLMv2 response only. Refuse LM & NTLM"
+    },
+    "allowedValuesSource": "'Registry security level' column of the settings table on the policy page.",
+    "url": "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level",
+    "verbatim": "Registry Location HKLM\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel"
+  },
+  "RequireSecuritySignature": {
+    "path": "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\LanManServer\\Parameters",
+    "valueName": "RequireSecuritySignature",
+    "type": "REG_DWORD",
+    "allowedValues": { "0": "disable", "1": "enable" },
+    "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/overview-server-message-block-signing",
+    "verbatim": "Microsoft network server: Digitally sign communications (always) Registry key: HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\LanManServer\\Parameters Registry value: RequireSecuritySignature Data Type: REG_DWORD Data: 0 (disable), 1 (enable)",
+    "notes": "The client-side equivalents live under ...\\Services\\LanManWorkstation\\Parameters."
+  },
+  "EnableSecuritySignature": {
+    "path": "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\LanManServer\\Parameters",
+    "valueName": "EnableSecuritySignature",
+    "type": "REG_DWORD",
+    "allowedValues": { "0": "disable", "1": "enable" },
+    "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/overview-server-message-block-signing",
+    "verbatim": "Microsoft network server: Digitally sign communications (if client agrees) Registry key: HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\LanManServer\\Parameters Registry value: EnableSecuritySignature Data Type: REG_DWORD Data: 0 (disable), 1 (enable)",
+    "notes": "Same page: 'The EnableSecuritySignature registry setting for SMB2+ client and SMB2+ server is ignored. Therefore, this setting does nothing unless you're using SMB1.'"
+  },
+  "_getItemPropertyDwordType": {
+    "question": "What .NET type does Get-ItemProperty return for a REG_DWORD value?",
+    "documented": false,
+    "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_registry_provider?view=powershell-7.5",
+    "verbatim": "DWord - Used for REG_DWORD values. Pass a [System.Int32] object to the Value parameter.",
+    "notes": "The provider documentation states Int32 for writing (New-ItemProperty/Set-ItemProperty -Value) and that registry values are returned as PSCustomObject properties; no official statement of the read type was found. Local observation (Windows PowerShell 5.1.26100): (Get-ItemProperty HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa).LimitBlankPasswordUse, a DWord, has type System.Int32."
+  }
+}

@@ -3,19 +3,13 @@
 
 Set-StrictMode -Version 3.0
 
-function Get-DirectoryRoot {
-    $root = [ADSI]'LDAP://RootDSE'
-    [string]$root.defaultNamingContext
-}
-
 function Get-AdDomainInventory {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(objectClass=domain)' -SearchBase $base -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    $base = Get-RootDseAttribute defaultNamingContext
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=domain)' -SearchBase $base -Server $Server -UseSsl)) {
         [pscustomobject]@{
             Kind = 'Domain'
-            ObjectId = [string](Get-LdapProperty $item 'objectSid')
+            ObjectId = ConvertFrom-LdapSid (Get-LdapProperty $item 'objectSid')
             Properties = @{
                 name = [string](Get-LdapProperty $item 'name')
                 distinguishedname = [string](Get-LdapProperty $item 'distinguishedName')
@@ -26,8 +20,7 @@ function Get-AdDomainInventory {
             }
         }
     }
-    $trusts = Get-LdapSearcher -Filter '(objectClass=trustedDomain)' -SearchBase "CN=System,$base" -Server $Server -UseSsl
-    foreach ($item in $trusts.FindAll()) {
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=trustedDomain)' -SearchBase "CN=System,$base" -Server $Server -UseSsl)) {
         [pscustomobject]@{
             Kind = 'Trust'
             ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -36,7 +29,7 @@ function Get-AdDomainInventory {
                 trustdirection = [string](Get-LdapProperty $item 'trustDirection')
                 trusttype = [string](Get-LdapProperty $item 'trustType')
                 trustattributes = [string](Get-LdapProperty $item 'trustAttributes')
-                securityidentifier = [string](Get-LdapProperty $item 'securityIdentifier')
+                securityidentifier = ConvertFrom-LdapSid (Get-LdapProperty $item 'securityIdentifier')
                 spoofsidhistoryblocked = (([int](Get-LdapProperty $item 'trustAttributes')) -band 4) -ne 0
             }
         }
@@ -62,14 +55,12 @@ function Get-AccountFlags {
 
 function Get-AdPrincipalInventory {
     param([string]$Server, [ValidateSet('user','computer','group')][string]$Class = 'user')
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(&(objectCategory=person)(objectClass=user))' -SearchBase $base -Server $Server -UseSsl
-    if ($Class -eq 'computer') { $searcher.Filter = '(objectClass=computer)' }
-    if ($Class -eq 'group') { $searcher.Filter = '(objectClass=group)' }
+    $base = Get-RootDseAttribute defaultNamingContext
+    $filter = @{ user = '(&(objectCategory=person)(objectClass=user))'; computer = '(objectClass=computer)'; group = '(objectClass=group)' }[$Class]
     $kind = @{ user = 'User'; computer = 'Computer'; group = 'Group' }[$Class]
-    foreach ($item in $searcher.FindAll()) {
+    foreach ($item in (Invoke-LdapSearch -Filter $filter -SearchBase $base -Server $Server -UseSsl)) {
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $sid = if ($sidBytes -is [byte[]]) { (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value } else { [string]$sidBytes }
+        $sid = ConvertFrom-LdapSid $sidBytes
         $flags = Get-AccountFlags (Get-LdapProperty $item 'userAccountControl')
         $spn = Get-LdapProperty $item 'servicePrincipalName'
         $props = @{
@@ -84,7 +75,7 @@ function Get-AdPrincipalInventory {
             serviceprincipalnames = @($spn)
             operatingsystem = [string](Get-LdapProperty $item 'operatingSystem')
             groupscope = [string](Get-LdapProperty $item 'groupType')
-            sidhistory = @((Get-LdapProperty $item 'sIDHistory'))
+            sidhistory = @(ConvertFrom-LdapSid (Get-LdapProperty $item 'sIDHistory'))
         }
         foreach ($key in $flags.Keys) { $props[$key] = $flags[$key] }
         if ($Class -eq 'computer') {
@@ -96,13 +87,10 @@ function Get-AdPrincipalInventory {
 
 function Get-AdMembershipInventory {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(objectClass=group)' -SearchBase $base -Server $Server -UseSsl
-    $null = $searcher.PropertiesToLoad.Add('member')
-    $null = $searcher.PropertiesToLoad.Add('objectSid')
-    foreach ($item in $searcher.FindAll()) {
+    $base = Get-RootDseAttribute defaultNamingContext
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase $base -Server $Server -UseSsl -PropertiesToLoad member, objectSid)) {
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $groupSid = (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value
+        $groupSid = ConvertFrom-LdapSid $sidBytes
         $members = @()
         if ($item.Properties.Contains('member')) { $members = @($item.Properties['member']) }
         [pscustomobject]@{
@@ -115,10 +103,9 @@ function Get-AdMembershipInventory {
 
 function Get-AdStructureInventory {
     param([string]$Server)
-    $base = Get-DirectoryRoot
+    $base = Get-RootDseAttribute defaultNamingContext
     foreach ($pair in @(@{ Filter = '(objectClass=organizationalUnit)'; Kind = 'OU' }, @{ Filter = '(&(objectClass=container)(!(objectClass=organizationalUnit)))'; Kind = 'Container' }, @{ Filter = '(objectClass=groupPolicyContainer)'; Kind = 'GPO' })) {
-        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase $base -Server $Server -UseSsl
-        foreach ($item in $searcher.FindAll()) {
+        foreach ($item in (Invoke-LdapSearch -Filter $pair.Filter -SearchBase $base -Server $Server -UseSsl)) {
             [pscustomobject]@{
                 Kind = $pair.Kind
                 ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -136,9 +123,8 @@ function Get-AdStructureInventory {
 
 function Get-AdSiteInventory {
     param([string]$Server)
-    $config = [string]([ADSI]'LDAP://RootDSE').configurationNamingContext
-    $searcher = Get-LdapSearcher -Filter '(objectClass=site)' -SearchBase "CN=Sites,$config" -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    $config = Get-RootDseAttribute configurationNamingContext
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=site)' -SearchBase "CN=Sites,$config" -Server $Server -UseSsl)) {
         [pscustomobject]@{
             Kind = 'Site'
             ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -150,8 +136,7 @@ function Get-AdSiteInventory {
         }
     }
     foreach ($pair in @(@{ Filter = '(objectClass=server)'; Kind = 'SiteServer' }, @{ Filter = '(objectClass=subnet)'; Kind = 'SiteSubnet' })) {
-        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase "CN=Sites,$config" -Server $Server -UseSsl
-        foreach ($item in $searcher.FindAll()) {
+        foreach ($item in (Invoke-LdapSearch -Filter $pair.Filter -SearchBase "CN=Sites,$config" -Server $Server -UseSsl)) {
             [pscustomobject]@{
                 Kind = $pair.Kind
                 ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -167,18 +152,17 @@ function Get-AdSiteInventory {
 
 function Get-AdDelegationInventory {
     param([string]$Server)
-    $base = Get-DirectoryRoot
+    $base = Get-RootDseAttribute defaultNamingContext
     $filter = '(|(userAccountControl:1.2.840.113556.1.4.803:=524288)(msDS-AllowedToDelegateTo=*)(msDS-AllowedToActOnBehalfOfOtherIdentity=*))'
-    $searcher = Get-LdapSearcher -Filter $filter -SearchBase $base -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    foreach ($item in (Invoke-LdapSearch -Filter $filter -SearchBase $base -Server $Server -UseSsl)) {
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $sid = (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value
+        $sid = ConvertFrom-LdapSid $sidBytes
         [pscustomobject]@{
             Kind = 'Delegation'
             ObjectId = $sid
             Properties = @{
                 samaccountname = [string](Get-LdapProperty $item 'sAMAccountName')
-                unconstraineddelegation = $true
+                unconstraineddelegation = (([int](Get-LdapProperty $item 'userAccountControl')) -band 524288) -ne 0
                 msdsallowedtodelegateto = @((Get-LdapProperty $item 'msDS-AllowedToDelegateTo'))
                 allowedtoactpresent = [bool](Get-LdapProperty $item 'msDS-AllowedToActOnBehalfOfOtherIdentity')
             }
@@ -188,11 +172,10 @@ function Get-AdDelegationInventory {
 
 function Get-LapsPosture {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(objectClass=computer)' -SearchBase $base -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    $base = Get-RootDseAttribute defaultNamingContext
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=computer)' -SearchBase $base -Server $Server -UseSsl)) {
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $sid = (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value
+        $sid = ConvertFrom-LdapSid $sidBytes
         $legacy = Get-LdapProperty $item 'ms-Mcs-AdmPwdExpirationTime'
         $windows = Get-LdapProperty $item 'msLAPS-PasswordExpirationTime'
         [pscustomobject]@{
@@ -209,12 +192,10 @@ function Get-LapsPosture {
 
 function Get-AdFineGrainedPasswordPolicy {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $domain = Get-LdapSearcher -Filter '(objectClass=domainDNS)' -SearchBase $base -Server $Server -UseSsl
-    $domainItem = $domain.FindOne()
+    $base = Get-RootDseAttribute defaultNamingContext
+    $domainItem = Invoke-LdapSearch -Filter '(objectClass=domainDNS)' -SearchBase $base -Server $Server -UseSsl -First
     $domainMin = [int](Get-LdapProperty $domainItem 'minPwdLength')
-    $searcher = Get-LdapSearcher -Filter '(objectClass=msDS-PasswordSettings)' -SearchBase "CN=Password Settings Container,CN=System,$base" -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    foreach ($item in (Invoke-LdapSearch -Filter '(objectClass=msDS-PasswordSettings)' -SearchBase "CN=Password Settings Container,CN=System,$base" -Server $Server -UseSsl)) {
         $min = [int](Get-LdapProperty $item 'msDS-MinimumPasswordLength')
         [pscustomobject]@{
             Kind = 'PasswordSettings'
@@ -234,13 +215,12 @@ function Get-AdFineGrainedPasswordPolicy {
 
 function Get-AdKeyCredentialLink {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(msDS-KeyCredentialLink=*)' -SearchBase $base -Server $Server -UseSsl
-    foreach ($item in $searcher.FindAll()) {
+    $base = Get-RootDseAttribute defaultNamingContext
+    foreach ($item in (Invoke-LdapSearch -Filter '(msDS-KeyCredentialLink=*)' -SearchBase $base -Server $Server -UseSsl)) {
         $count = 0
         if ($item.Properties.Contains('msds-keycredentiallink')) { $count = $item.Properties['msds-keycredentiallink'].Count }
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $sid = (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value
+        $sid = ConvertFrom-LdapSid $sidBytes
         [pscustomobject]@{
             Kind = 'KeyCredentialLink'
             ObjectId = $sid
@@ -257,7 +237,7 @@ function Get-GppPasswordPresence {
     param([string]$Domain)
     $sysvol = if ($Domain) { "\\$Domain\SYSVOL\$Domain\Policies" } else { $null }
     if (-not $sysvol) {
-        $base = Get-DirectoryRoot
+        $base = Get-RootDseAttribute defaultNamingContext
         $name = ($base -split ',' | ForEach-Object { $_.Substring(3) }) -join '.'
         $sysvol = "\\$name\SYSVOL\$name\Policies"
     }
@@ -277,19 +257,22 @@ function Get-GppPasswordPresence {
 
 function Get-AdAclInventory {
     param([string]$Server)
-    $base = Get-DirectoryRoot
-    $searcher = Get-LdapSearcher -Filter '(objectClass=*)' -SearchBase $base -Server $Server -UseSsl
-    $searcher.SecurityMasks = [System.DirectoryServices.SecurityMasks]::Dacl
-    $searcher.PropertiesToLoad.Add('ntSecurityDescriptor') | Out-Null
-    $searcher.PropertiesToLoad.Add('objectSid') | Out-Null
-    $searcher.SizeLimit = 0
-    foreach ($item in $searcher.FindAll()) {
+    $base = Get-RootDseAttribute defaultNamingContext
+    $search = @{
+        Filter = '(objectClass=*)'
+        SearchBase = $base
+        Server = $Server
+        UseSsl = $true
+        SecurityMasks = 'Owner, Dacl'
+        PropertiesToLoad = @('ntSecurityDescriptor', 'objectSid', 'distinguishedName')
+    }
+    foreach ($item in (Invoke-LdapSearch @search)) {
         $raw = Get-LdapProperty $item 'ntSecurityDescriptor'
         if ($raw -isnot [byte[]]) { continue }
         $sd = [System.DirectoryServices.ActiveDirectorySecurity]::new()
         $sd.SetSecurityDescriptorBinaryForm($raw)
         $sidBytes = Get-LdapProperty $item 'objectSid'
-        $objectId = if ($sidBytes -is [byte[]]) { (New-Object System.Security.Principal.SecurityIdentifier($sidBytes, 0)).Value } else { [string](Get-LdapProperty $item 'distinguishedName') }
+        $objectId = if ($sidBytes -is [byte[]]) { ConvertFrom-LdapSid $sidBytes } else { [string](Get-LdapProperty $item 'distinguishedName') }
         $aces = foreach ($ace in $sd.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
             @{
                 trustee = $ace.IdentityReference.Value
@@ -308,7 +291,7 @@ function Get-AdAclInventory {
 
 function Get-AdcsDirectoryInventory {
     param([string]$Server)
-    $config = [string]([ADSI]'LDAP://RootDSE').configurationNamingContext
+    $config = Get-RootDseAttribute configurationNamingContext
     $pki = "CN=Public Key Services,CN=Services,$config"
     $filters = @(
         @{ Filter = '(objectClass=pKIEnrollmentService)'; Kind = 'EnterpriseCA'; Base = "CN=Enrollment Services,$pki" },
@@ -318,8 +301,7 @@ function Get-AdcsDirectoryInventory {
         @{ Filter = '(objectClass=msPKI-Enterprise-Oid)'; Kind = 'IssuancePolicy'; Base = "CN=OID,$pki" }
     )
     foreach ($pair in $filters) {
-        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase $pair.Base -Server $Server -UseSsl
-        foreach ($item in $searcher.FindAll()) {
+        foreach ($item in (Invoke-LdapSearch -Filter $pair.Filter -SearchBase $pair.Base -Server $Server -UseSsl)) {
             [pscustomobject]@{
                 Kind = $pair.Kind
                 ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -343,8 +325,7 @@ function Get-AdcsDirectoryInventory {
             }
         }
     }
-    $ntauth = Get-LdapSearcher -Filter '(cn=NTAuthCertificates)' -SearchBase $pki -Server $Server -UseSsl
-    foreach ($item in $ntauth.FindAll()) {
+    foreach ($item in (Invoke-LdapSearch -Filter '(cn=NTAuthCertificates)' -SearchBase $pki -Server $Server -UseSsl)) {
         [pscustomobject]@{
             Kind = 'NTAuthStore'
             ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
@@ -401,20 +382,23 @@ function Get-DcProtocolPosture {
     param([Parameter(Mandatory)][string[]]$DomainController)
     foreach ($dc in $DomainController) {
         $row = Invoke-Command -ComputerName $dc -ScriptBlock {
+            function Test-LoopbackPort {
+                param([int]$Port)
+                $client = [System.Net.Sockets.TcpClient]::new()
+                try { $client.ConnectAsync('127.0.0.1', $Port).Wait(2000) -and $client.Connected }
+                catch [System.AggregateException], [System.Net.Sockets.SocketException] { $false }
+                finally { $client.Dispose() }
+            }
             $ldap = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters' -ErrorAction SilentlyContinue
             $ntlm = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0' -ErrorAction SilentlyContinue
             $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
             $kdc = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Kdc' -ErrorAction SilentlyContinue
             $schannel = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\Schannel' -ErrorAction SilentlyContinue
-            $ldapOpen = $false
-            $ldapsOpen = $false
-            try { $c = [System.Net.Sockets.TcpClient]::new(); $ldapOpen = $c.ConnectAsync('127.0.0.1', 389).Wait(2000) -and $c.Connected; $c.Dispose() } catch { $ldapOpen = $false }
-            try { $c = [System.Net.Sockets.TcpClient]::new(); $ldapsOpen = $c.ConnectAsync('127.0.0.1', 636).Wait(2000) -and $c.Connected; $c.Dispose() } catch { $ldapsOpen = $false }
             [pscustomobject]@{
                 ldapsigning = [string]$ldap.LDAPServerIntegrity
                 ldapsepa = [string]$ldap.LdapEnforceChannelBinding
-                ldapavailable = $ldapOpen
-                ldapsavailable = $ldapsOpen
+                ldapavailable = Test-LoopbackPort -Port 389
+                ldapsavailable = Test-LoopbackPort -Port 636
                 strongcertificatebindingenforcement = [string]$kdc.StrongCertificateBindingEnforcement
                 certificatemappingmethods = [string]$schannel.CertificateMappingMethods
                 ntlmminserversec = [string]$ntlm.NtlmMinServerSec
@@ -465,8 +449,7 @@ function Get-HostProtocolPosture {
 
 function Get-GpoLocalGroupInventory {
     param([string]$Server)
-    $root = [ADSI]'LDAP://RootDSE'
-    $domainDn = [string]$root.defaultNamingContext
+    $domainDn = Get-RootDseAttribute defaultNamingContext
     $domain = ($domainDn -split ',' | ForEach-Object { $_.Substring(3) }) -join '.'
     $wanted = @{
         '*S-1-5-32-544__Members' = 'Administrators'
@@ -480,7 +463,7 @@ function Get-GpoLocalGroupInventory {
         $path = "\\$domain\SYSVOL\$domain\Policies\$guid\Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
         if (-not (Test-Path $path)) { continue }
         $section = ''
-        foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+        foreach ($line in (Get-Content -LiteralPath $path)) {
             if ($line -match '^\[(.+)\]$') { $section = $Matches[1]; continue }
             if ($section -eq 'Group Membership' -and $line -match '^(\*S-1-5-32-\d+__Members)\s*=\s*(.*)$' -and $wanted.ContainsKey($Matches[1])) {
                 [pscustomobject]@{
@@ -561,7 +544,7 @@ function Get-EntraDirectoryInventory {
     foreach ($device in $devices) {
         [pscustomobject]@{ Kind = 'Device'; ObjectId = $device.id; Properties = @{
             displayname = $device.displayName; operatingsystem = $device.operatingSystem
-            operatingsystemversion = $device.operatingSystemVersion; trustype = $device.trustType
+            operatingsystemversion = $device.operatingSystemVersion; trusttype = $device.trustType
             enabled = [bool]$device.accountEnabled
         } }
     }
@@ -569,7 +552,7 @@ function Get-EntraDirectoryInventory {
 
 function Get-EntraAppInventory {
     $token = Get-EntraToken
-    $apps = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/applications?$select=id,appId,displayName,passwordCredentials,federatedIdentityCredentials'
+    $apps = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/applications?$select=id,appId,displayName,passwordCredentials&$expand=federatedIdentityCredentials'
     foreach ($app in $apps) {
         $credentials = @()
         foreach ($cred in @($app.passwordCredentials)) {
@@ -579,7 +562,7 @@ function Get-EntraAppInventory {
             $credentials += @{ keyId = [string]$cred.keyId; displayName = [string]$cred.displayName; startDateTime = [string]$cred.startDateTime; endDateTime = [string]$cred.endDateTime; longLived = $long }
         }
         $federated = @()
-        foreach ($cred in @($app.federatedIdentityCredentials)) {
+        foreach ($cred in @(Get-OptionalProperty $app 'federatedIdentityCredentials')) {
             $federated += @{ issuer = [string]$cred.issuer; subject = [string]$cred.subject; audiences = @($cred.audiences) }
         }
         [pscustomobject]@{ Kind = 'Application'; ObjectId = $app.id; Properties = @{
@@ -638,9 +621,9 @@ function Get-EntraPimInventory {
             $rules += @{
                 id = [string]$rule.id
                 ruleType = [string]$rule.'@odata.type'
-                isEnabled = $rule.isEnabled
-                setting = $rule.setting
-                maximumDuration = [string]$rule.maximumDuration
+                isEnabled = Get-OptionalProperty $rule 'isEnabled'
+                setting = Get-OptionalProperty $rule 'setting'
+                maximumDuration = [string](Get-OptionalProperty $rule 'maximumDuration')
             }
         }
         [pscustomobject]@{ Kind = 'PimPolicy'; ObjectId = $row.id; Properties = @{
@@ -675,7 +658,7 @@ function Get-EntraAuthPosture {
     foreach ($policy in $policies) {
         [pscustomobject]@{ Kind = 'ConditionalAccess'; ObjectId = $policy.id; Properties = @{
             displayname = $policy.displayName; state = $policy.state
-            builtInControls = @($policy.grantControls.builtInControls)
+            builtInControls = @(Get-OptionalProperty $policy.grantControls 'builtInControls')
             clientAppTypes = @($policy.conditions.clientAppTypes)
         } }
     }
@@ -683,18 +666,14 @@ function Get-EntraAuthPosture {
 
 function Get-AzureHierarchyInventory {
     $token = Get-ArmToken
-    $headers = @{ Authorization = "Bearer $token" }
-    $managementGroups = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01'
-    foreach ($group in @($managementGroups.value)) {
+    foreach ($group in (Invoke-ArmGet -Token $token -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01')) {
         [pscustomobject]@{ Kind = 'ManagementGroup'; ObjectId = $group.id; Properties = @{
             name = $group.name; displayname = $group.properties.displayName; tenantId = $group.properties.tenantId
         } }
     }
-    $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
-    foreach ($sub in @($subs.value)) {
+    foreach ($sub in (Invoke-ArmGet -Token $token -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01')) {
         [pscustomobject]@{ Kind = 'Subscription'; ObjectId = $sub.subscriptionId; Properties = @{ displayname = $sub.displayName; state = $sub.state; parent = $sub.managedByTenants } }
-        $groups = Invoke-RestMethod -Headers $headers -Uri "https://management.azure.com/subscriptions/$($sub.subscriptionId)/resourcegroups?api-version=2022-09-01"
-        foreach ($rg in @($groups.value)) {
+        foreach ($rg in (Invoke-ArmGet -Token $token -Uri "https://management.azure.com/subscriptions/$($sub.subscriptionId)/resourcegroups?api-version=2022-09-01")) {
             [pscustomobject]@{ Kind = 'ResourceGroup'; ObjectId = $rg.id; Properties = @{ name = $rg.name; location = $rg.location; subscriptionId = $sub.subscriptionId } }
         }
     }
@@ -703,7 +682,7 @@ function Get-AzureHierarchyInventory {
 function Get-AzureResourceInventory {
     $token = Get-ArmToken
     $headers = @{ Authorization = "Bearer $token" }
-    $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
+    $subs = Invoke-ArmGet -Token $token -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
     $types = @(
         'Microsoft.Compute/virtualMachines',
         'Microsoft.Compute/virtualMachineScaleSets',
@@ -714,16 +693,15 @@ function Get-AzureResourceInventory {
         'Microsoft.ContainerRegistry/registries',
         'Microsoft.ContainerService/managedClusters'
     )
-    foreach ($sub in @($subs.value)) {
+    foreach ($sub in $subs) {
         foreach ($type in $types) {
             $uri = "https://management.azure.com/subscriptions/$($sub.subscriptionId)/resources?`$filter=resourceType eq '$type'&api-version=2021-04-01"
-            $page = Invoke-RestMethod -Headers $headers -Uri $uri
-            foreach ($resource in @($page.value)) {
-                $props = @{ name = $resource.name; type = $resource.type; location = $resource.location }
+            foreach ($resource in (Invoke-ArmGet -Token $token -Uri $uri)) {
+                $props = @{ name = $resource.name; type = $resource.type; location = Get-OptionalProperty $resource 'location' }
                 if ($type -eq 'Microsoft.KeyVault/vaults') {
                     $vault = Invoke-RestMethod -Headers $headers -Uri "https://management.azure.com$($resource.id)?api-version=2023-07-01"
-                    $props['enablerbacauthorization'] = [bool]$vault.properties.enableRbacAuthorization
-                    $props['accessPolicies'] = @($vault.properties.accessPolicies | ForEach-Object {
+                    $props['enablerbacauthorization'] = [bool](Get-OptionalProperty $vault.properties 'enableRbacAuthorization')
+                    $props['accessPolicies'] = @(Get-OptionalProperty $vault.properties 'accessPolicies' | ForEach-Object {
                         @{ objectId = [string]$_.objectId; tenantId = [string]$_.tenantId; permissions = $_.permissions }
                     })
                 }
@@ -735,12 +713,9 @@ function Get-AzureResourceInventory {
 
 function Get-AzureRbacInventory {
     $token = Get-ArmToken
-    $headers = @{ Authorization = "Bearer $token" }
-    $managementGroups = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01'
-    foreach ($group in @($managementGroups.value)) {
+    foreach ($group in (Invoke-ArmGet -Token $token -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01')) {
         $uri = "https://management.azure.com$($group.id)/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01"
-        $page = Invoke-RestMethod -Headers $headers -Uri $uri
-        foreach ($row in @($page.value)) {
+        foreach ($row in (Invoke-ArmGet -Token $token -Uri $uri)) {
             [pscustomobject]@{ Kind = 'AzureRoleAssignment'; ObjectId = $row.id; Properties = @{
                 principalId = $row.properties.principalId
                 roleDefinitionId = $row.properties.roleDefinitionId
@@ -748,11 +723,9 @@ function Get-AzureRbacInventory {
             } }
         }
     }
-    $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
-    foreach ($sub in @($subs.value)) {
+    foreach ($sub in (Invoke-ArmGet -Token $token -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01')) {
         $uri = "https://management.azure.com/subscriptions/$($sub.subscriptionId)/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01"
-        $page = Invoke-RestMethod -Headers $headers -Uri $uri
-        foreach ($row in @($page.value)) {
+        foreach ($row in (Invoke-ArmGet -Token $token -Uri $uri)) {
             [pscustomobject]@{ Kind = 'AzureRoleAssignment'; ObjectId = $row.id; Properties = @{
                 principalId = $row.properties.principalId
                 roleDefinitionId = $row.properties.roleDefinitionId

@@ -1,0 +1,113 @@
+{
+  "userAccountControl": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/dd302fd1-0aa7-406b-ad91-2a6b35738557",
+    "section": "[MS-ADTS] 2.2.16 userAccountControl Bits",
+    "secondaryUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/useraccountcontrol-manipulate-account-properties",
+    "flags": {
+      "ACCOUNTDISABLE": { "value": 2, "hex": "0x00000002", "specName": "ADS_UF_ACCOUNT_DISABLE", "verbatim": "D (ADS_UF_ACCOUNT_DISABLE, 0x00000002)", "userValueCorrect": true },
+      "PASSWD_NOTREQD": { "value": 32, "hex": "0x00000020", "specName": "ADS_UF_PASSWD_NOTREQD", "verbatim": "NR (ADS_UF_PASSWD_NOTREQD, 0x00000020)", "userValueCorrect": true },
+      "ENCRYPTED_TEXT_PWD_ALLOWED": { "value": 128, "hex": "0x00000080", "specName": "ADS_UF_ENCRYPTED_TEXT_PASSWORD_ALLOWED", "verbatim": "ET (ADS_UF_ENCRYPTED_TEXT_PASSWORD_ALLOWED, 0x00000080)", "kbVerbatim": "| ENCRYPTED_TEXT_PWD_ALLOWED | 0x0080 | 128 |", "userValueCorrect": true },
+      "DONT_EXPIRE_PASSWORD": { "value": 65536, "hex": "0x00010000", "specName": "ADS_UF_DONT_EXPIRE_PASSWD", "verbatim": "DP (ADS_UF_DONT_EXPIRE_PASSWD, 0x00010000)", "userValueCorrect": true, "notes": "KB305144 property-flag table uses DONT_EXPIRE_PASSWORD; its description list and MS-ADTS use ...PASSWD." },
+      "SMARTCARD_REQUIRED": { "value": 262144, "hex": "0x00040000", "specName": "ADS_UF_SMARTCARD_REQUIRED", "verbatim": "SR (ADS_UF_SMARTCARD_REQUIRED, 0x00040000)", "userValueCorrect": true },
+      "TRUSTED_FOR_DELEGATION": { "value": 524288, "hex": "0x00080000", "specName": "ADS_UF_TRUSTED_FOR_DELEGATION", "verbatim": "TD (ADS_UF_TRUSTED_FOR_DELEGATION, 0x00080000)", "userValueCorrect": true },
+      "USE_DES_KEY_ONLY": { "value": 2097152, "hex": "0x00200000", "specName": "ADS_UF_USE_DES_KEY_ONLY", "verbatim": "DK (ADS_UF_USE_DES_KEY_ONLY, 0x00200000)", "userValueCorrect": true },
+      "DONT_REQ_PREAUTH": { "value": 4194304, "hex": "0x00400000", "specName": "ADS_UF_DONT_REQUIRE_PREAUTH", "verbatim": "DR (ADS_UF_DONT_REQUIRE_PREAUTH, 0x00400000)", "kbVerbatim": "| DONT_REQ_PREAUTH | 0x400000 | 4194304 |", "userValueCorrect": true }
+    }
+  },
+  "trustAttributes": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/e9a2d23c-c31e-4a6f-88a0-6646fdb51a3c",
+    "section": "[MS-ADTS] 6.1.6.7.9 trustAttributes",
+    "flags": {
+      "TRUST_ATTRIBUTE_NON_TRANSITIVE": { "value": 1, "hex": "0x00000001" },
+      "TRUST_ATTRIBUTE_UPLEVEL_ONLY": { "value": 2, "hex": "0x00000002" },
+      "TRUST_ATTRIBUTE_QUARANTINED_DOMAIN": { "value": 4, "hex": "0x00000004", "verbatim": "TAQD (TRUST_ATTRIBUTE_QUARANTINED_DOMAIN) 0x00000004 | If this bit is set, the trusted domain is quarantined and is subject to the rules of SID Filtering as described in [MS-PAC] section 4.1.2.2.", "userValueCorrect": true },
+      "TRUST_ATTRIBUTE_FOREST_TRANSITIVE": { "value": 8, "hex": "0x00000008" },
+      "TRUST_ATTRIBUTE_CROSS_ORGANIZATION": { "value": 16, "hex": "0x00000010" },
+      "TRUST_ATTRIBUTE_WITHIN_FOREST": { "value": 32, "hex": "0x00000020" },
+      "TRUST_ATTRIBUTE_TREAT_AS_EXTERNAL": { "value": 64, "hex": "0x00000040" },
+      "TRUST_ATTRIBUTE_USES_RC4_ENCRYPTION": { "value": 128, "hex": "0x00000080" },
+      "TRUST_ATTRIBUTE_TRUST_USES_AES_KEYS": { "value": 256, "hex": "0x00000100", "verbatim": "TRUST_ATTRIBUTE_TRUST_USES_AES_KEYS 0x00000100" },
+      "TRUST_ATTRIBUTE_CROSS_ORGANIZATION_NO_TGT_DELEGATION": { "value": 512, "hex": "0x00000200" },
+      "TRUST_ATTRIBUTE_PIM_TRUST": { "value": 1024, "hex": "0x00000400" },
+      "TRUST_ATTRIBUTE_CROSS_ORGANIZATION_ENABLE_TGT_DELEGATION": { "value": 2048, "hex": "0x00000800" },
+      "TRUST_ATTRIBUTE_DISABLE_AUTH_TARGET_VALIDATION": { "value": 4096, "hex": "0x00001000" }
+    }
+  },
+  "trustDirection": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/5026a939-44ba-47b2-99cf-386a9e674b04",
+    "section": "[MS-ADTS] 6.1.6.7.12 trustDirection",
+    "values": {
+      "TRUST_DIRECTION_DISABLED": { "value": 0, "hex": "0x00000000" },
+      "TRUST_DIRECTION_INBOUND": { "value": 1, "hex": "0x00000001" },
+      "TRUST_DIRECTION_OUTBOUND": { "value": 2, "hex": "0x00000002" },
+      "TRUST_DIRECTION_BIDIRECTIONAL": { "value": 3, "hex": "0x00000003", "verbatim": "TRUST_DIRECTION_BIDIRECTIONAL, 0x00000003: OR'ing of the preceding flags" }
+    }
+  },
+  "msPKI-Certificate-Name-Flag": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-crtd/1192823c-d839-4bc3-9b6b-fa8c53507ae1",
+    "section": "[MS-CRTD] 2.28 msPKI-Certificate-Name-Flag Attribute",
+    "flags": {
+      "CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT": { "value": 1, "hex": "0x00000001", "verbatim": "0x00000001 CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT | This flag instructs the client to supply subject information in the certificate request.", "userValueCorrect": true },
+      "CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT_ALT_NAME": { "value": 65536, "hex": "0x00010000" }
+    }
+  },
+  "msPKI-Enrollment-Flag": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-crtd/ec71fd43-61c2-407b-83c9-b52272dec8a1",
+    "section": "[MS-CRTD] 2.26 msPKI-Enrollment-Flag Attribute",
+    "flags": {
+      "CT_FLAG_PEND_ALL_REQUESTS": { "value": 2, "hex": "0x00000002", "verbatim": "0x00000002 CT_FLAG_PEND_ALL_REQUESTS | This flag instructs the CA to put all requests in a pending state.", "userValueCorrect": true },
+      "CT_FLAG_NO_SECURITY_EXTENSION": { "value": 524288, "hex": "0x00080000", "verbatim": "0x00080000 CT_FLAG_NO_SECURITY_EXTENSION | ... instructs the CA to not include the security extension szOID_NTDS_CA_SECURITY_EXT (OID:1.3.6.1.4.1.311.25.2)", "userValueCorrect": true }
+    }
+  },
+  "caEditFlags": {
+    "EDITF_ATTRIBUTESUBJECTALTNAME2": {
+      "value": null,
+      "hex": null,
+      "userValue": "0x00040000",
+      "userValueCorrect": "NOT VERIFIED",
+      "notFound": true,
+      "searched": "Microsoft Learn (MCP search + WebFetch) for EDITF_ATTRIBUTESUBJECTALTNAME2 across MS-WCCE, MS-CSRA, AD CS docs, Defender for Identity; partial scan of MS-WCCE 3.2.1.1 and 3.2.2.6.2.1.4 (no hit; full MS-WCCE/MS-CSRA sweep blocked by HTTP 429); local Windows SDK certsrv.h (not installed). No official page states the numeric value.",
+      "officialMentions": [
+        { "url": "https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/certificates", "verbatim": "certutil -setreg policy\\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2" },
+        { "url": "https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/certificates", "verbatim": "If the AD CS `editflags` > `EDITF_ATTRIBUTESUBJECTALTNAME2` flag is turned on, each user can specify the SAN settings for their certificate request." },
+        { "url": "https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/manage-certificate-templates", "verbatim": "Confirm that the CA-wide `EDITF_ATTRIBUTESUBJECTALTNAME2` flag is disabled." }
+      ],
+      "registryLocation": {
+        "userValue": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\CertSvc\\Configuration\\<CA>\\PolicyModules\\CertificateAuthority_MicrosoftDefault.Policy\\EditFlags",
+        "notFound": true,
+        "documentedForm": "certutil -setreg policy\\EditFlags (the 'policy' alias is resolved by certutil; the full key path is not stated on the official page)",
+        "notes": "The full path appears only on community Microsoft Q&A posts (https://learn.microsoft.com/en-us/answers/questions/47721, https://learn.microsoft.com/en-us/answers/questions/49237), which are not authoritative."
+      }
+    }
+  },
+  "wellKnownRids": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-dtyp/81d92bba-d22b-4a8c-908a-554ab29148ab",
+    "section": "[MS-DTYP] 2.4.2.4 Well-Known SID Structures",
+    "verbatim": "| BUILTIN_ADMINISTRATORS S-1-5-32-544 | A built-in group.",
+    "notes": "The placeholder segment in S-1-5-21-<...>-RID is the machine or domain identifier; it is rendered as an italic placeholder on the page (lost in plain-text extraction).",
+    "domainRelative": {
+      "500": { "name": "ADMINISTRATOR", "sidPattern": "S-1-5-21-<machine>-500", "userValueCorrect": true },
+      "501": { "name": "GUEST", "sidPattern": "S-1-5-21-<machine>-501", "userValueCorrect": true },
+      "512": { "name": "DOMAIN_ADMINS", "sidPattern": "S-1-5-21-<domain>-512", "userValueCorrect": true },
+      "518": { "name": "SCHEMA_ADMINISTRATORS", "sidPattern": "S-1-5-21-<root-domain>-518", "userValueCorrect": true },
+      "519": { "name": "ENTERPRISE_ADMINS", "sidPattern": "S-1-5-21-<root-domain>-519", "userValueCorrect": true },
+      "526": { "name": "KEY_ADMINS", "sidPattern": "S-1-5-21-<domain>-526", "userValueCorrect": true },
+      "527": { "name": "ENTERPRISE_KEY_ADMINS", "sidPattern": "S-1-5-21-<domain>-527", "userValueCorrect": true }
+    },
+    "builtin": {
+      "544": { "name": "BUILTIN_ADMINISTRATORS", "sid": "S-1-5-32-544", "userValueCorrect": true },
+      "548": { "name": "ACCOUNT_OPERATORS", "sid": "S-1-5-32-548", "userValueCorrect": true },
+      "549": { "name": "SERVER_OPERATORS", "sid": "S-1-5-32-549", "userValueCorrect": true },
+      "551": { "name": "BACKUP_OPERATORS", "sid": "S-1-5-32-551", "userValueCorrect": true }
+    }
+  },
+  "ldapMatchingRules": {
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/4e638665-f466-4597-93c4-12f2ebfabab5",
+    "section": "[MS-ADTS] 3.1.1.3.4.4 LDAP Matching Rules (extensibleMatch)",
+    "rules": {
+      "LDAP_MATCHING_RULE_BIT_AND": { "oid": "1.2.840.113556.1.4.803", "verbatim": "| LDAP_MATCHING_RULE_BIT_AND | 1.2.840.113556.1.4.803 |", "userValueCorrect": true },
+      "LDAP_MATCHING_RULE_BIT_OR": { "oid": "1.2.840.113556.1.4.804" },
+      "LDAP_MATCHING_RULE_TRANSITIVE_EVAL": { "oid": "1.2.840.113556.1.4.1941" }
+    }
+  }
+}

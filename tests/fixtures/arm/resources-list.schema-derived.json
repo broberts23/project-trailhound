@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/sample-resource-group/providers/Microsoft.KeyVault/vaults/sample-vault",
+      "name": "sample-vault",
+      "type": "Microsoft.KeyVault/vaults",
+      "location": "westus",
+      "tags": {}
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/sample-resource-group/providers/Microsoft.KeyVault/vaults/sample-vault-2",
+      "name": "sample-vault-2",
+      "type": "Microsoft.KeyVault/vaults"
+    }
+  ]
+}

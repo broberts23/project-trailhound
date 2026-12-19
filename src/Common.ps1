@@ -21,16 +21,21 @@ function Get-IdentityScriptHash {
     [System.Convert]::ToHexString($hash).ToLowerInvariant()
 }
 
+function New-IdentitySqlConnection {
+    param([Parameter(Mandatory)][string]$ConnectionString)
+    if (-not ('Microsoft.Data.SqlClient.SqlConnection' -as [type])) {
+        Import-Module SqlServer -ErrorAction Stop
+    }
+    [Microsoft.Data.SqlClient.SqlConnection]::new($ConnectionString)
+}
+
 function Invoke-IdentitySql {
     param(
         [Parameter(Mandatory)][string]$ConnectionString,
         [Parameter(Mandatory)][string]$Query,
         [hashtable]$Parameters = @{}
     )
-    if (-not ('Microsoft.Data.SqlClient.SqlConnection' -as [type])) {
-        Import-Module SqlServer -ErrorAction Stop
-    }
-    $connection = [Microsoft.Data.SqlClient.SqlConnection]::new($ConnectionString)
+    $connection = New-IdentitySqlConnection -ConnectionString $ConnectionString
     $connection.Open()
     try {
         $command = $connection.CreateCommand()
@@ -49,7 +54,7 @@ function Invoke-IdentitySql {
         $reader = $command.ExecuteReader()
         $table.Load($reader)
         $reader.Close()
-        $table
+        , $table
     }
     finally {
         $connection.Close()
@@ -193,6 +198,35 @@ function Get-LdapSearcher {
     $searcher
 }
 
+function Invoke-LdapSearch {
+    param(
+        [Parameter(Mandatory)][string]$Filter,
+        [string]$SearchBase,
+        [string]$Server,
+        [switch]$UseSsl,
+        [string[]]$PropertiesToLoad = @(),
+        [string]$SecurityMasks = 'None',
+        [switch]$First
+    )
+    $searcher = Get-LdapSearcher -Filter $Filter -SearchBase $SearchBase -Server $Server -UseSsl:$UseSsl
+    foreach ($name in $PropertiesToLoad) { $null = $searcher.PropertiesToLoad.Add($name) }
+    $searcher.SecurityMasks = $SecurityMasks
+    if ($First) { $searcher.FindOne() } else { $searcher.FindAll() }
+}
+
+function Get-RootDseAttribute {
+    param([Parameter(Mandatory)][string]$Name)
+    $root = [ADSI]'LDAP://RootDSE'
+    [string]$root.$Name
+}
+
+function Get-OptionalProperty {
+    param($InputObject, [Parameter(Mandatory)][string]$Name)
+    if ($null -eq $InputObject) { return }
+    $property = $InputObject.PSObject.Properties[$Name]
+    if ($property) { $property.Value }
+}
+
 function ConvertTo-FileTimeUtc {
     param($Value)
     if ($null -eq $Value -or [string]$Value -eq '0') { return $null }
@@ -201,11 +235,43 @@ function ConvertTo-FileTimeUtc {
 
 function Get-LdapProperty {
     param($Result, [string]$Name)
-    if (-not $Result.Properties.Contains($Name)) { return $null }
+    if (-not $Result.Properties.Contains($Name)) { return }
     $values = $Result.Properties[$Name]
-    if ($values.Count -eq 0) { return $null }
-    if ($values.Count -eq 1) { return $values[0] }
+    if ($values.Count -eq 0) { return }
+    if ($values.Count -eq 1) { return , $values[0] }
     @($values)
+}
+
+function ConvertFrom-LdapSid {
+    param($Value)
+    if ($null -eq $Value) { return }
+    if ($Value -is [byte[]]) { return [System.Security.Principal.SecurityIdentifier]::new($Value, 0).Value }
+    foreach ($item in $Value) { [System.Security.Principal.SecurityIdentifier]::new([byte[]]$item, 0).Value }
+}
+
+function New-IdentityHealthListener {
+    param([Parameter(Mandatory)][string]$Prefix)
+    $listener = [System.Net.HttpListener]::new()
+    $listener.Prefixes.Add($Prefix)
+    $listener.Start()
+    $listener
+}
+
+function ConvertTo-IdentityHealthHtml {
+    param([object[]]$Rows = @())
+    $columns = 'Collector', 'CronHint', 'LastSuccess', 'LastFailure', 'LastObjectCount', 'LastExitCode', 'Overdue', 'Detail'
+    $body = [System.Text.StringBuilder]::new()
+    [void]$body.Append('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Identity evidence health</title></head><body>')
+    [void]$body.Append('<h1>Collector health</h1><table border="1"><tr><th>Collector</th><th>Schedule</th><th>Last success</th><th>Last failure</th><th>Objects</th><th>Exit</th><th>Overdue</th><th>Detail</th></tr>')
+    foreach ($row in $Rows) {
+        [void]$body.Append('<tr>')
+        foreach ($column in $columns) {
+            [void]$body.Append("<td>$([System.Net.WebUtility]::HtmlEncode([string]$row.$column))</td>")
+        }
+        [void]$body.Append('</tr>')
+    }
+    [void]$body.Append('</table></body></html>')
+    $body.ToString()
 }
 
 function Get-EntraToken {
@@ -232,10 +298,24 @@ function Invoke-GraphGet {
     $next = $Uri
     while ($next) {
         $page = Invoke-RestMethod -Headers $headers -Uri $next
-        if ($page.value) { $items += @($page.value) } elseif ($page.id -or $page.displayName) { $items += $page; break }
-        $next = $page.'@odata.nextLink'
+        $value = $page.PSObject.Properties['value']
+        if (-not $value) { $items += $page; break }
+        $items += @($value.Value)
+        $next = Get-OptionalProperty $page '@odata.nextLink'
     }
     $items
+}
+
+function Invoke-ArmGet {
+    param([Parameter(Mandatory)][string]$Token, [Parameter(Mandatory)][string]$Uri)
+    $headers = @{ Authorization = "Bearer $Token" }
+    $next = $Uri
+    while ($next) {
+        $page = Invoke-RestMethod -Headers $headers -Uri $next
+        @($page.value)
+        $next = Get-OptionalProperty $page 'nextLink'
+        if (-not $next) { $next = Get-OptionalProperty $page '@nextLink' }
+    }
 }
 
 function Get-ArmToken {

@@ -1,0 +1,19 @@
+{
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#roleManagement/directory/roleAssignments",
+    "value": [
+        {
+            "id": "lAPpYvVpN0KRkAEhdxReEHJ1hPGqSKpHlqMuxhkE9B8-1",
+            "principalId": "f1847572-48aa-47aa-96a3-2ec61904f41f",
+            "resourceScope": "/",
+            "directoryScopeId": "/",
+            "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"
+        },
+        {
+            "id": "LJnv8vs6uUa3z6Em7nTEUXJ1hPGqSKpHlqMuxhkE9B8-1",
+            "principalId": "f1847572-48aa-47aa-96a3-2ec61904f41f",
+            "resourceScope": "/",
+            "directoryScopeId": "/",
+            "roleDefinitionId": "f2ef992c-3afb-46b9-b7cf-a126ee74c451"
+        }
+    ]
+}

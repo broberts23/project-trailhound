@@ -1,0 +1,198 @@
+[
+  {
+    "file": "ldap-attribute-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-ada3/afac8414-c614-4c6a-b316-41f5978308bd",
+    "section": "[MS-ADA3] 2.45 Attribute objectSid (representative; every entry carries its own MS-ADA url)",
+    "verbatim": "attributeSyntax: 2.5.5.17\n omSyntax: 4\n isSingleValued: TRUE",
+    "notes": "attributeSyntax/oMSyntax/singleValued come from each attribute's MS-ADA1/2/3 page. The 'syntax' name is derived from the (attributeSyntax, oMSyntax) pair via the adschema syntax pages (https://learn.microsoft.com/en-us/windows/win32/adschema/s-integer etc.). adschema attribute pages label 2.5.5.9 attributes 'Enumeration' (2.5.5.9/10) although MS-ADA gives oMSyntax 2; MS-ADA was used."
+  },
+  {
+    "file": "ldap-attribute-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-ada2/45916e5b-d66f-444e-b1e5-5b0666ed4d66",
+    "section": "[MS-ADA2] 2.358 msDS-KeyCredentialLink",
+    "verbatim": "First implemented on Windows Server 2016",
+    "notes": "attributeSyntax 2.5.5.7, oMSyntax 127, omObjectClass 1.2.840.113556.1.1.1.11, linkId 2220, multi-valued. adschema page returns HTTP 404."
+  },
+  {
+    "file": "ldap-attribute-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-ada2/3b89d678-d010-4078-a342-73cc47a6a9b6",
+    "section": "[MS-ADA2] 2.65 ms-LAPS-PasswordExpirationTime",
+    "verbatim": "ldapDisplayName: msLAPS-PasswordExpirationTime",
+    "notes": "Windows LAPS attribute; 2.5.5.16 / 65 / single-valued."
+  },
+  {
+    "file": "ldap-attribute-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-ada2/60acc5e9-e6dc-481f-a3ff-2cb763ab2d33",
+    "section": "[MS-ADA2] 2.71 ms-Mcs-AdmPwdExpirationTime",
+    "verbatim": "This attribute is added to Active Directory Domain Services (AD DS) by an Administrator.",
+    "notes": "Legacy LAPS attribute; 2.5.5.16 / 65 / single-valued."
+  },
+  {
+    "file": "ldap-attribute-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/96f7b086-1ca3-4764-9a08-33f8f7a543db",
+    "section": "[MS-ADTS] 3.1.1.3.2 rootDSE Attributes",
+    "verbatim": "The rootDSE attributes are not described by the schema",
+    "notes": "Rows '| defaultNamingContext | N | Object(DS-DN) |' and '| configurationNamingContext | N | Object(DS-DN) |'. attributeSyntax/oMSyntax set to null because no schema definition exists. singleValued from https://learn.microsoft.com/windows/win32/adschema/rootdse: 'All attributes are single-valued unless otherwise noted.' That page lists these as String(Teletex), which conflicts with MS-ADTS."
+  },
+  {
+    "file": "directorysearcher-marshalling.md",
+    "url": "https://github.com/dotnet/runtime/blob/42bbebdf8854fa1f890676d8a18f8d7120b1ff78/src/libraries/System.DirectoryServices/src/Interop/AdsValueHelper2.cs#L109-L223",
+    "section": "AdsValueHelper.GetValue()",
+    "verbatim": "case AdsType.ADSTYPE_LARGE_INTEGER:\n                    return LowInt64;",
+    "notes": "All code quotes in the markdown were copied from raw.githubusercontent.com at this commit. .NET Framework (Windows PowerShell 5.1) source not available on GitHub; not verified."
+  },
+  {
+    "file": "directorysearcher-marshalling.md",
+    "url": "https://github.com/dotnet/runtime/blob/42bbebdf8854fa1f890676d8a18f8d7120b1ff78/src/libraries/System.DirectoryServices/src/System/DirectoryServices/ResultPropertyCollection.cs#L21-L50",
+    "section": "ResultPropertyCollection indexer, Add, Contains",
+    "verbatim": "Dictionary.Add(name.ToLowerInvariant(), value);",
+    "notes": "Indexer, Add and Contains all lowercase with ToLowerInvariant(); missing name returns new ResultPropertyValueCollection(Array.Empty<object>())."
+  },
+  {
+    "file": "directorysearcher-marshalling.md",
+    "url": "https://github.com/dotnet/runtime/blob/42bbebdf8854fa1f890676d8a18f8d7120b1ff78/src/libraries/System.DirectoryServices/src/System/DirectoryServices/DirectorySearcher.cs#L607-L613",
+    "section": "DirectorySearcher.FindAll(bool)",
+    "verbatim": "UnsafeNativeMethods.IAds adsObject = clonedRoot.AdsObject;",
+    "notes": "First bind happens here (AdsObject getter calls Bind() -> ADsOpenObject). Constructors do not bind."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/dd302fd1-0aa7-406b-ad91-2a6b35738557",
+    "section": "[MS-ADTS] 2.2.16 userAccountControl Bits",
+    "verbatim": "DR (ADS_UF_DONT_REQUIRE_PREAUTH, 0x00400000)",
+    "notes": "All eight UAC values supplied by the user match. Secondary: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/useraccountcontrol-manipulate-account-properties ('| DONT_REQ_PREAUTH | 0x400000 | 4194304 |')."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/e9a2d23c-c31e-4a6f-88a0-6646fdb51a3c",
+    "section": "[MS-ADTS] 6.1.6.7.9 trustAttributes",
+    "verbatim": "TAQD (TRUST_ATTRIBUTE_QUARANTINED_DOMAIN) 0x00000004 | If this bit is set, the trusted domain is quarantined and is subject to the rules of SID Filtering as described in [MS-PAC] section 4.1.2.2.",
+    "notes": null
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/5026a939-44ba-47b2-99cf-386a9e674b04",
+    "section": "[MS-ADTS] 6.1.6.7.12 trustDirection",
+    "verbatim": "TRUST_DIRECTION_BIDIRECTIONAL, 0x00000003: OR'ing of the preceding flags",
+    "notes": "DISABLED 0, INBOUND 1, OUTBOUND 2, BIDIRECTIONAL 3."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-crtd/1192823c-d839-4bc3-9b6b-fa8c53507ae1",
+    "section": "[MS-CRTD] 2.28 msPKI-Certificate-Name-Flag Attribute",
+    "verbatim": "0x00000001 CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT | This flag instructs the client to supply subject information in the certificate request.",
+    "notes": null
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-crtd/ec71fd43-61c2-407b-83c9-b52272dec8a1",
+    "section": "[MS-CRTD] 2.26 msPKI-Enrollment-Flag Attribute",
+    "verbatim": "0x00000002 CT_FLAG_PEND_ALL_REQUESTS | This flag instructs the CA to put all requests in a pending state.",
+    "notes": "CT_FLAG_NO_SECURITY_EXTENSION is 0x00080000 on the same page."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/certificates",
+    "section": "EDITF_ATTRIBUTESUBJECTALTNAME2 (only official mention found)",
+    "verbatim": "certutil -setreg policy\\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2",
+    "notes": "NOT FOUND: numeric value 0x00040000 and the full CertSvc\\Configuration\\<CA>\\PolicyModules\\...\\EditFlags registry path are not stated on any official page found. The path appears only on Microsoft Q&A community posts."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-dtyp/81d92bba-d22b-4a8c-908a-554ab29148ab",
+    "section": "[MS-DTYP] 2.4.2.4 Well-Known SID Structures",
+    "verbatim": "| BUILTIN_ADMINISTRATORS S-1-5-32-544 | A built-in group.",
+    "notes": "RIDs 500, 501, 512, 518, 519, 526, 527 and BUILTIN 544, 548, 549, 551 all match the user's list."
+  },
+  {
+    "file": "flag-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/4e638665-f466-4597-93c4-12f2ebfabab5",
+    "section": "[MS-ADTS] 3.1.1.3.4.4 LDAP Matching Rules (extensibleMatch)",
+    "verbatim": "| LDAP_MATCHING_RULE_BIT_AND | 1.2.840.113556.1.4.803 |",
+    "notes": null
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://support.microsoft.com/en-us/topic/2020-2023-and-2024-ldap-channel-binding-and-ldap-signing-requirements-for-windows-kb4520412-ef185fb8-00f7-167d-744c-f299a66fc00a",
+    "section": "KB4520412 March 10, 2020 updates",
+    "verbatim": "Registry Setting: LdapEnforceChannelBinding",
+    "notes": "Covers LDAPServerIntegrity (None 1, Require Signing 2) and LdapEnforceChannelBinding (Never 0, When Supported 1, Always 2), both DataType DWORD under NTDS\\Parameters."
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://support.microsoft.com/en-us/topic/kb5014754-certificate-based-authentication-changes-on-windows-domain-controllers-ad2c23b0-15d8-4340-a468-4d4f3b188f16",
+    "section": "KB5014754 Registry key information",
+    "verbatim": "The SChannel registry key default was 0x1F and is now 0x18.",
+    "notes": "StrongCertificateBindingEnforcement (Services\\Kdc, REG_DWORD, 0/1/2) and CertificateMappingMethods (SecurityProviders\\Schannel, DWORD, bitmask 0x1/0x2/0x4/0x8/0x10)."
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level",
+    "section": "Registry Location",
+    "verbatim": "HKLM\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel",
+    "notes": "Values 0-5 from the 'Registry security level' column. Data type not stated on the page."
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-localpoliciessecurityoptions",
+    "section": "NetworkSecurity_MinimumSessionSecurityForNTLMSSPBased*, NetworkSecurity_RestrictNTLM_*",
+    "verbatim": "| 536870912 (Default) | Require 128-bit encryption. |",
+    "notes": "Source of allowed values only. The outgoing-NTLM table prints '| 1 | Deny all domain accounts. |' while the same setting's description says 'If you select \"Audit all,\"...'; the labels are internally inconsistent. NOT FOUND: official registry location/type for NtlmMinServerSec, NtlmMinClientSec, RestrictSendingNTLMTraffic, RestrictReceivingNTLMTraffic. Local observation: NtlmMinClientSec/NtlmMinServerSec present as DWord under HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\MSV1_0 on this host; the Restrict* values were not present."
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/overview-server-message-block-signing",
+    "section": "Policy locations for SMB signing",
+    "verbatim": "Registry value: RequireSecuritySignature Data Type: REG_DWORD Data: 0 (disable), 1 (enable)",
+    "notes": "EnableSecuritySignature same key/type; 'The EnableSecuritySignature registry setting for SMB2+ client and SMB2+ server is ignored.'"
+  },
+  {
+    "file": "registry-contracts.json",
+    "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_registry_provider?view=powershell-7.5",
+    "section": "Get-ItemProperty REG_DWORD read type",
+    "verbatim": "DWord - Used for REG_DWORD values. Pass a [System.Int32] object to the Value parameter.",
+    "notes": "Documents the write type only; the read type is NOT FOUND in docs. Locally observed: Get-ItemProperty returns System.Int32 for a DWord (Windows PowerShell 5.1.26100)."
+  },
+  {
+    "file": "GptTmpl.inf",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpsb/fa15485d-ae9f-456e-a08f-81f2e5725a7e",
+    "section": "[MS-GPSB] 2.2 Message Syntax",
+    "verbatim": "All security policy files processed by the Group Policy: Security Protocol Extension MUST be encoded in UTF-16LE with Byte Order Mark (0xFFFE).",
+    "notes": "CONSTRUCTED from the documented grammar, not a captured file. Written as UTF-16LE with BOM bytes FF FE and CRLF line breaks (LineBreak = CRLF). Preamble from the ABNF: UnicodePreamble '[Unicode]' / 'Unicode=yes' and VersionPreamble '[Version]' / 'signature=\"$CHICAGO$\"' / 'Revision=1', matching the 4.3 example (https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpsb/261a0469-65bd-40b2-95b8-3e802a3d1a9c). The domain SID S-1-5-21-1111111111-2222222222-3333333333 is synthetic. The grammar has no comment production, so this note lives here rather than in the file."
+  },
+  {
+    "file": "GptTmpl.inf",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpsb/3413b381-a445-4d17-b77e-5bbfadda253b",
+    "section": "[MS-GPSB] 2.2.6 Privilege Rights",
+    "verbatim": "Setting = RightName Wsp \"=\" Wsp SidList LineBreak",
+    "notes": "SidEnt = %d42 SID / PRINCIPALNAMESTRING (%d42 is '*'). SeRemoteInteractiveLogonRight is a listed RightName."
+  },
+  {
+    "file": "GptTmpl.inf",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpsb/b73d8bae-ed22-48aa-acba-7065ab52d709",
+    "section": "[MS-GPSB] 2.2.10 Group Membership",
+    "verbatim": "GroupNameMembers = (GroupName / (%d42 SID)) \"__Members\"",
+    "notes": "Value = %d42 SID / GROUPNAMESTRING."
+  },
+  {
+    "file": "Groups.xml",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gppref/37722b69-41dd-4813-8bcd-7a1b4d44a13d",
+    "section": "[MS-GPPREF] 4.2.10 Local Users and Groups Example",
+    "verbatim": "In the following example, the XML creates a local user called \"DbAdmin\" that is initially disabled.",
+    "notes": "Verbatim copy of the spec example; only the uniform one-space render indent was removed. cpassword=\"demo\" is the spec's placeholder, NOT a real AES-encrypted value. Saved as UTF-8 without BOM to match its encoding=\"utf-8\" declaration (the spec does not specify a BOM)."
+  },
+  {
+    "file": "Groups.xml",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gppref/2c15cbf0-f086-4c74-8b70-1f2fa45dd4be",
+    "section": "[MS-GPPREF] 2.2.1.1.4 Password Encryption",
+    "verbatim": "All passwords are encrypted using a derived Advanced Encryption Standard (AES) key.",
+    "notes": "The page publishes the 32-byte key '4e 99 06 e8 fc b6 6c c9 fa f4 93 10 62 0f fe e8 f4 96 e8 06 cc 05 79 90 20 9b 09 a4 33 b6 6c 1b'. IV, cipher mode, padding and text encoding are not stated on that page. Groups schema (2.2.1.11.3, https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gppref/f1def2c9-81cb-4abb-b1bc-d73ce6b4c82a) declares cpassword as optional xs:string."
+  },
+  {
+    "file": "(Deliverable 6: Get-LocalGroupMember; no fixture file)",
+    "url": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.localaccounts/get-localgroupmember?view=powershell-5.1",
+    "section": "Outputs / Description",
+    "verbatim": "Microsoft.SecurityAccountsManager.LocalPrincipal This cmdlet returns local principals.",
+    "notes": "Also documented: PrincipalSource values 'Local, Active Directory, Microsoft Entra group, Microsoft Account', and 'PrincipalSource is supported only by Windows 10, Windows Server 2016, and later... For earlier versions, the property is blank.' NOT documented: Name format, SID type, ObjectClass. Local observation (Windows PowerShell 5.1, module Microsoft.PowerShell.LocalAccounts 3.0.0.0): runtime type is Microsoft.PowerShell.Commands.LocalPrincipal (not the documented Microsoft.SecurityAccountsManager.LocalPrincipal); properties Name [string] e.g. 'Rig\\Administrator' (COMPUTER-or-DOMAIN\\name), SID [System.Security.Principal.SecurityIdentifier], ObjectClass [string] e.g. 'User', PrincipalSource [Nullable[Microsoft.PowerShell.Commands.PrincipalSource]] with enum Unknown=0, Local=1, ActiveDirectory=2, AzureAD=3, MicrosoftAccount=4."
+  }
+]
