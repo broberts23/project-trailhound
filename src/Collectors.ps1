@@ -37,6 +37,7 @@ function Get-AdDomainInventory {
                 trusttype = [string](Get-LdapProperty $item 'trustType')
                 trustattributes = [string](Get-LdapProperty $item 'trustAttributes')
                 securityidentifier = [string](Get-LdapProperty $item 'securityIdentifier')
+                spoofsidhistoryblocked = (([int](Get-LdapProperty $item 'trustAttributes')) -band 4) -ne 0
             }
         }
     }
@@ -115,7 +116,7 @@ function Get-AdMembershipInventory {
 function Get-AdStructureInventory {
     param([string]$Server)
     $base = Get-DirectoryRoot
-    foreach ($pair in @(@{ Filter = '(objectClass=organizationalUnit)'; Kind = 'OU' }, @{ Filter = '(objectClass=groupPolicyContainer)'; Kind = 'GPO' })) {
+    foreach ($pair in @(@{ Filter = '(objectClass=organizationalUnit)'; Kind = 'OU' }, @{ Filter = '(&(objectClass=container)(!(objectClass=organizationalUnit)))'; Kind = 'Container' }, @{ Filter = '(objectClass=groupPolicyContainer)'; Kind = 'GPO' })) {
         $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase $base -Server $Server -UseSsl
         foreach ($item in $searcher.FindAll()) {
             [pscustomobject]@{
@@ -145,6 +146,20 @@ function Get-AdSiteInventory {
                 name = [string](Get-LdapProperty $item 'name')
                 distinguishedname = [string](Get-LdapProperty $item 'distinguishedName')
                 gplink = [string](Get-LdapProperty $item 'gPLink')
+            }
+        }
+    }
+    foreach ($pair in @(@{ Filter = '(objectClass=server)'; Kind = 'SiteServer' }, @{ Filter = '(objectClass=subnet)'; Kind = 'SiteSubnet' })) {
+        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase "CN=Sites,$config" -Server $Server -UseSsl
+        foreach ($item in $searcher.FindAll()) {
+            [pscustomobject]@{
+                Kind = $pair.Kind
+                ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
+                Properties = @{
+                    name = [string](Get-LdapProperty $item 'name')
+                    distinguishedname = [string](Get-LdapProperty $item 'distinguishedName')
+                    siteobject = [string](Get-LdapProperty $item 'siteObject')
+                }
             }
         }
     }
@@ -267,7 +282,7 @@ function Get-AdAclInventory {
     $searcher.SecurityMasks = [System.DirectoryServices.SecurityMasks]::Dacl
     $searcher.PropertiesToLoad.Add('ntSecurityDescriptor') | Out-Null
     $searcher.PropertiesToLoad.Add('objectSid') | Out-Null
-    $searcher.SizeLimit = 5000
+    $searcher.SizeLimit = 0
     foreach ($item in $searcher.FindAll()) {
         $raw = Get-LdapProperty $item 'ntSecurityDescriptor'
         if ($raw -isnot [byte[]]) { continue }
@@ -294,15 +309,16 @@ function Get-AdAclInventory {
 function Get-AdcsDirectoryInventory {
     param([string]$Server)
     $config = [string]([ADSI]'LDAP://RootDSE').configurationNamingContext
-    $services = "CN=Services,$config"
+    $pki = "CN=Public Key Services,CN=Services,$config"
     $filters = @(
-        @{ Filter = '(objectClass=pKIEnrollmentService)'; Kind = 'EnterpriseCA' },
-        @{ Filter = '(objectClass=pKICertificateTemplate)'; Kind = 'CertTemplate' },
-        @{ Filter = '(objectClass=certificationAuthority)'; Kind = 'RootCA' },
-        @{ Filter = '(objectClass=msPKI-Enterprise-Oid)'; Kind = 'IssuancePolicy' }
+        @{ Filter = '(objectClass=pKIEnrollmentService)'; Kind = 'EnterpriseCA'; Base = "CN=Enrollment Services,$pki" },
+        @{ Filter = '(objectClass=pKICertificateTemplate)'; Kind = 'CertTemplate'; Base = "CN=Certificate Templates,$pki" },
+        @{ Filter = '(objectClass=certificationAuthority)'; Kind = 'RootCA'; Base = "CN=Certification Authorities,$pki" },
+        @{ Filter = '(objectClass=certificationAuthority)'; Kind = 'AIACA'; Base = "CN=AIA,$pki" },
+        @{ Filter = '(objectClass=msPKI-Enterprise-Oid)'; Kind = 'IssuancePolicy'; Base = "CN=OID,$pki" }
     )
     foreach ($pair in $filters) {
-        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase $services -Server $Server -UseSsl
+        $searcher = Get-LdapSearcher -Filter $pair.Filter -SearchBase $pair.Base -Server $Server -UseSsl
         foreach ($item in $searcher.FindAll()) {
             [pscustomobject]@{
                 Kind = $pair.Kind
@@ -316,7 +332,25 @@ function Get-AdcsDirectoryInventory {
                     enrollmentflag = [string](Get-LdapProperty $item 'msPKI-Enrollment-Flag')
                     certificatenameflag = [string](Get-LdapProperty $item 'msPKI-Certificate-Name-Flag')
                     schemaversion = [string](Get-LdapProperty $item 'msPKI-Template-Schema-Version')
+                    enrolleesuppliessubject = (([int](Get-LdapProperty $item 'msPKI-Certificate-Name-Flag')) -band 1) -ne 0
+                    requiresmanagerapproval = (([int](Get-LdapProperty $item 'msPKI-Enrollment-Flag')) -band 2) -ne 0
+                    nosecurityextension = (([int](Get-LdapProperty $item 'msPKI-Enrollment-Flag')) -band 524288) -ne 0
+                    authorizedsignatures = [string](Get-LdapProperty $item 'msPKI-RA-Signature')
+                    validityperiod = [string](Get-LdapProperty $item 'pKIExpirationPeriod')
+                    renewalperiod = [string](Get-LdapProperty $item 'pKIOverlapPeriod')
+                    oidgrouplink = [string](Get-LdapProperty $item 'msPKI-Certificate-Policy')
                 }
+            }
+        }
+    }
+    $ntauth = Get-LdapSearcher -Filter '(cn=NTAuthCertificates)' -SearchBase $pki -Server $Server -UseSsl
+    foreach ($item in $ntauth.FindAll()) {
+        [pscustomobject]@{
+            Kind = 'NTAuthStore'
+            ObjectId = [string](Get-LdapProperty $item 'distinguishedName')
+            Properties = @{
+                name = 'NTAuthCertificates'
+                distinguishedname = [string](Get-LdapProperty $item 'distinguishedName')
             }
         }
     }
@@ -330,10 +364,18 @@ function Get-AdcsCaPosture {
             if (-not (Test-Path $path)) { return @() }
             Get-ChildItem $path | ForEach-Object {
                 $props = Get-ItemProperty $_.PSPath
+                $edit = 0
+                [void][int]::TryParse([string]$props.EditFlags, [ref]$edit)
+                $policy = Get-ItemProperty (Join-Path $_.PSPath 'PolicyModules\CertificateAuthority_MicrosoftDefault.Policy') -ErrorAction SilentlyContinue
+                $policyEdit = 0
+                if ($policy) { [void][int]::TryParse([string]$policy.EditFlags, [ref]$policyEdit) }
                 [pscustomobject]@{
                     caname = $_.PSChildName
                     roleseparationenabled = [string]$props.RoleSeparationEnabled
-                    userspecifiessan = [string]$props.'EditFlags'
+                    editflags = [string]$edit
+                    isuserspecifiessanenabled = (($edit -band 0x00040000) -ne 0) -or (($policyEdit -band 0x00040000) -ne 0)
+                    restrictenrollmentagents = [string]$props.EnrollmentAgentRights
+                    interfaceflags = [string]$props.InterfaceFlags
                 }
             }
         }
@@ -345,7 +387,10 @@ function Get-AdcsCaPosture {
                     computer = $computer
                     caname = $row.caname
                     roleseparationenabled = $row.roleseparationenabled
-                    editflags = $row.userspecifiessan
+                    editflags = $row.editflags
+                    isuserspecifiessanenabled = [bool]$row.isuserspecifiessanenabled
+                    restrictenrollmentagents = $row.restrictenrollmentagents
+                    interfaceflags = $row.interfaceflags
                 }
             }
         }
@@ -359,8 +404,19 @@ function Get-DcProtocolPosture {
             $ldap = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters' -ErrorAction SilentlyContinue
             $ntlm = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0' -ErrorAction SilentlyContinue
             $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
+            $kdc = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Kdc' -ErrorAction SilentlyContinue
+            $schannel = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\Schannel' -ErrorAction SilentlyContinue
+            $ldapOpen = $false
+            $ldapsOpen = $false
+            try { $c = [System.Net.Sockets.TcpClient]::new(); $ldapOpen = $c.ConnectAsync('127.0.0.1', 389).Wait(2000) -and $c.Connected; $c.Dispose() } catch { $ldapOpen = $false }
+            try { $c = [System.Net.Sockets.TcpClient]::new(); $ldapsOpen = $c.ConnectAsync('127.0.0.1', 636).Wait(2000) -and $c.Connected; $c.Dispose() } catch { $ldapsOpen = $false }
             [pscustomobject]@{
                 ldapsigning = [string]$ldap.LDAPServerIntegrity
+                ldapsepa = [string]$ldap.LdapEnforceChannelBinding
+                ldapavailable = $ldapOpen
+                ldapsavailable = $ldapsOpen
+                strongcertificatebindingenforcement = [string]$kdc.StrongCertificateBindingEnforcement
+                certificatemappingmethods = [string]$schannel.CertificateMappingMethods
                 ntlmminserversec = [string]$ntlm.NtlmMinServerSec
                 ntlmminclientsec = [string]$ntlm.NtlmMinClientSec
                 lmcompatibilitylevel = [string]$lsa.LmCompatibilityLevel
@@ -369,6 +425,11 @@ function Get-DcProtocolPosture {
         [pscustomobject]@{ Kind = 'DcProtocol'; ObjectId = $dc; Properties = @{
             computer = $dc
             ldapsigning = $row.ldapsigning
+            ldapsepa = $row.ldapsepa
+            ldapavailable = [bool]$row.ldapavailable
+            ldapsavailable = [bool]$row.ldapsavailable
+            strongcertificatebindingenforcement = $row.strongcertificatebindingenforcement
+            certificatemappingmethods = $row.certificatemappingmethods
             ntlmminserversec = $row.ntlmminserversec
             ntlmminclientsec = $row.ntlmminclientsec
             lmcompatibilitylevel = $row.lmcompatibilitylevel
@@ -387,6 +448,7 @@ function Get-HostProtocolPosture {
                 requiresecuritysignature = [string]$lanman.RequireSecuritySignature
                 enablesecuritysignature = [string]$lanman.EnableSecuritySignature
                 restrictoutboundntlm = [string]$lsa.RestrictSendingNTLMTraffic
+                restrictreceivingntlm = [string]$lsa.RestrictReceivingNTLMTraffic
                 webclient = if ($web) { $web.Status.ToString() } else { 'Absent' }
             }
         }
@@ -395,6 +457,7 @@ function Get-HostProtocolPosture {
             requiresecuritysignature = $row.requiresecuritysignature
             enablesecuritysignature = $row.enablesecuritysignature
             restrictoutboundntlm = $row.restrictoutboundntlm
+            restrictreceivingntlm = $row.restrictreceivingntlm
             webclientrunning = ($row.webclient -eq 'Running')
         } }
     }
@@ -402,7 +465,39 @@ function Get-HostProtocolPosture {
 
 function Get-GpoLocalGroupInventory {
     param([string]$Server)
-    Get-AdStructureInventory -Server $Server | Where-Object { $_.Kind -eq 'GPO' -and $_.Properties.displayname }
+    $root = [ADSI]'LDAP://RootDSE'
+    $domainDn = [string]$root.defaultNamingContext
+    $domain = ($domainDn -split ',' | ForEach-Object { $_.Substring(3) }) -join '.'
+    $wanted = @{
+        '*S-1-5-32-544__Members' = 'Administrators'
+        '*S-1-5-32-555__Members' = 'Remote Desktop Users'
+        '*S-1-5-32-562__Members' = 'Distributed COM Users'
+        '*S-1-5-32-580__Members' = 'Remote Management Users'
+    }
+    $gpos = Get-AdStructureInventory -Server $Server | Where-Object Kind -eq 'GPO'
+    foreach ($gpo in $gpos) {
+        $guid = if ($gpo.Properties.distinguishedname -match '\{[0-9A-Fa-f-]+\}') { $Matches[0] } else { continue }
+        $path = "\\$domain\SYSVOL\$domain\Policies\$guid\Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
+        if (-not (Test-Path $path)) { continue }
+        $section = ''
+        foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+            if ($line -match '^\[(.+)\]$') { $section = $Matches[1]; continue }
+            if ($section -eq 'Group Membership' -and $line -match '^(\*S-1-5-32-\d+__Members)\s*=\s*(.*)$' -and $wanted.ContainsKey($Matches[1])) {
+                [pscustomobject]@{
+                    Kind = 'GpoLocalGroup'
+                    ObjectId = "$guid|$($wanted[$Matches[1]])"
+                    Properties = @{ gpoid = $guid; group = $wanted[$Matches[1]]; members = @($Matches[2] -split ',' | Where-Object { $_ }) }
+                }
+            }
+            if ($section -eq 'Privilege Rights' -and $line -match '^(Se\w+)\s*=\s*(.*)$') {
+                [pscustomobject]@{
+                    Kind = 'UserRight'
+                    ObjectId = "$guid|$($Matches[1])"
+                    Properties = @{ gpoid = $guid; right = $Matches[1]; members = @($Matches[2] -split ',' | Where-Object { $_ }) }
+                }
+            }
+        }
+    }
 }
 
 function Get-LocalPrivilegedGroupInventory {
@@ -449,6 +544,26 @@ function Get-EntraDirectoryInventory {
             displayname = $group.displayName; securityenabled = [bool]$group.securityEnabled
             isassignabletorole = [bool]$group.isAssignableToRole
         } }
+        $members = Invoke-GraphGet -Token $token -Uri "https://graph.microsoft.com/v1.0/groups/$($group.id)/members?`$select=id"
+        foreach ($member in $members) {
+            [pscustomobject]@{ Kind = 'EntraMembership'; ObjectId = "$($group.id)|$($member.id)"; Properties = @{ groupId = $group.id; principalId = $member.id } }
+        }
+        $owners = Invoke-GraphGet -Token $token -Uri "https://graph.microsoft.com/v1.0/groups/$($group.id)/owners?`$select=id"
+        foreach ($owner in $owners) {
+            [pscustomobject]@{ Kind = 'EntraOwnership'; ObjectId = "$($group.id)|$($owner.id)"; Properties = @{ targetId = $group.id; ownerId = $owner.id } }
+        }
+    }
+    $org = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/organization?$select=id,displayName'
+    foreach ($tenant in $org) {
+        [pscustomobject]@{ Kind = 'Tenant'; ObjectId = $tenant.id; Properties = @{ displayname = $tenant.displayName } }
+    }
+    $devices = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/devices?$select=id,displayName,operatingSystem,operatingSystemVersion,trustType,accountEnabled'
+    foreach ($device in $devices) {
+        [pscustomobject]@{ Kind = 'Device'; ObjectId = $device.id; Properties = @{
+            displayname = $device.displayName; operatingsystem = $device.operatingSystem
+            operatingsystemversion = $device.operatingSystemVersion; trustype = $device.trustType
+            enabled = [bool]$device.accountEnabled
+        } }
     }
 }
 
@@ -463,19 +578,34 @@ function Get-EntraAppInventory {
             $long = (-not $end) -or (($end - $start).TotalDays -gt 365)
             $credentials += @{ keyId = [string]$cred.keyId; displayName = [string]$cred.displayName; startDateTime = [string]$cred.startDateTime; endDateTime = [string]$cred.endDateTime; longLived = $long }
         }
+        $federated = @()
+        foreach ($cred in @($app.federatedIdentityCredentials)) {
+            $federated += @{ issuer = [string]$cred.issuer; subject = [string]$cred.subject; audiences = @($cred.audiences) }
+        }
         [pscustomobject]@{ Kind = 'Application'; ObjectId = $app.id; Properties = @{
             appid = $app.appId; displayname = $app.displayName; passwordCredentials = $credentials
+            federatedIdentityCredentials = $federated
         } }
     }
-    $assignments = Invoke-GraphGet -Token $token -Uri "https://graph.microsoft.com/v1.0/servicePrincipals?`$select=id,appId,displayName,appRoles,appRoleAssignedTo"
-    foreach ($sp in $assignments) {
-        $roles = @()
-        foreach ($role in @($sp.appRoles)) {
-            $roles += @{ id = [string]$role.id; value = [string]$role.value; highPrivilege = ($script:HighPrivilegeGraphRoles -contains $role.value) }
-        }
+    $principals = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,appRoles,appOwnerOrganizationId'
+    $graph = Invoke-GraphGet -Token $token -Uri "https://graph.microsoft.com/v1.0/servicePrincipals?`$filter=appId eq '00000003-0000-0000-c000-000000000000'&`$select=id,appRoles"
+    $graphRoles = @{}
+    foreach ($role in @($graph[0].appRoles)) { $graphRoles[[string]$role.id] = [string]$role.value }
+    foreach ($sp in $principals) {
         [pscustomobject]@{ Kind = 'ServicePrincipal'; ObjectId = $sp.id; Properties = @{
-            appid = $sp.appId; displayname = $sp.displayName; appRoles = $roles
+            appid = $sp.appId; displayname = $sp.displayName; appownerorganizationid = $sp.appOwnerOrganizationId
         } }
+        $assigned = Invoke-GraphGet -Token $token -Uri "https://graph.microsoft.com/v1.0/servicePrincipals/$($sp.id)/appRoleAssignments"
+        foreach ($row in $assigned) {
+            $value = $graphRoles[[string]$row.appRoleId]
+            [pscustomobject]@{ Kind = 'AppRoleAssignment'; ObjectId = [string]$row.id; Properties = @{
+                principalId = [string]$row.principalId
+                resourceId = [string]$row.resourceId
+                appRoleId = [string]$row.appRoleId
+                permission = $value
+                highPrivilege = ($script:HighPrivilegeGraphRoles -contains $value)
+            } }
+        }
     }
 }
 
@@ -503,8 +633,18 @@ function Get-EntraPimInventory {
     }
     $policies = Invoke-GraphGet -Token $token -Uri 'https://graph.microsoft.com/v1.0/policies/roleManagementPolicyAssignments?$expand=policy'
     foreach ($row in $policies) {
+        $rules = @()
+        foreach ($rule in @($row.policy.rules)) {
+            $rules += @{
+                id = [string]$rule.id
+                ruleType = [string]$rule.'@odata.type'
+                isEnabled = $rule.isEnabled
+                setting = $rule.setting
+                maximumDuration = [string]$rule.maximumDuration
+            }
+        }
         [pscustomobject]@{ Kind = 'PimPolicy'; ObjectId = $row.id; Properties = @{
-            scopeId = $row.scopeId; roleDefinitionId = $row.roleDefinitionId; policyId = $row.policyId
+            scopeId = $row.scopeId; roleDefinitionId = $row.roleDefinitionId; policyId = $row.policyId; rules = $rules
         } }
     }
 }
@@ -544,9 +684,15 @@ function Get-EntraAuthPosture {
 function Get-AzureHierarchyInventory {
     $token = Get-ArmToken
     $headers = @{ Authorization = "Bearer $token" }
+    $managementGroups = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01'
+    foreach ($group in @($managementGroups.value)) {
+        [pscustomobject]@{ Kind = 'ManagementGroup'; ObjectId = $group.id; Properties = @{
+            name = $group.name; displayname = $group.properties.displayName; tenantId = $group.properties.tenantId
+        } }
+    }
     $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
     foreach ($sub in @($subs.value)) {
-        [pscustomobject]@{ Kind = 'Subscription'; ObjectId = $sub.subscriptionId; Properties = @{ displayname = $sub.displayName; state = $sub.state } }
+        [pscustomobject]@{ Kind = 'Subscription'; ObjectId = $sub.subscriptionId; Properties = @{ displayname = $sub.displayName; state = $sub.state; parent = $sub.managedByTenants } }
         $groups = Invoke-RestMethod -Headers $headers -Uri "https://management.azure.com/subscriptions/$($sub.subscriptionId)/resourcegroups?api-version=2022-09-01"
         foreach ($rg in @($groups.value)) {
             [pscustomobject]@{ Kind = 'ResourceGroup'; ObjectId = $rg.id; Properties = @{ name = $rg.name; location = $rg.location; subscriptionId = $sub.subscriptionId } }
@@ -560,8 +706,10 @@ function Get-AzureResourceInventory {
     $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
     $types = @(
         'Microsoft.Compute/virtualMachines',
+        'Microsoft.Compute/virtualMachineScaleSets',
         'Microsoft.KeyVault/vaults',
         'Microsoft.Web/sites',
+        'Microsoft.Logic/workflows',
         'Microsoft.Automation/automationAccounts',
         'Microsoft.ContainerRegistry/registries',
         'Microsoft.ContainerService/managedClusters'
@@ -571,9 +719,15 @@ function Get-AzureResourceInventory {
             $uri = "https://management.azure.com/subscriptions/$($sub.subscriptionId)/resources?`$filter=resourceType eq '$type'&api-version=2021-04-01"
             $page = Invoke-RestMethod -Headers $headers -Uri $uri
             foreach ($resource in @($page.value)) {
-                [pscustomobject]@{ Kind = 'AzureResource'; ObjectId = $resource.id; Properties = @{
-                    name = $resource.name; type = $resource.type; location = $resource.location
-                } }
+                $props = @{ name = $resource.name; type = $resource.type; location = $resource.location }
+                if ($type -eq 'Microsoft.KeyVault/vaults') {
+                    $vault = Invoke-RestMethod -Headers $headers -Uri "https://management.azure.com$($resource.id)?api-version=2023-07-01"
+                    $props['enablerbacauthorization'] = [bool]$vault.properties.enableRbacAuthorization
+                    $props['accessPolicies'] = @($vault.properties.accessPolicies | ForEach-Object {
+                        @{ objectId = [string]$_.objectId; tenantId = [string]$_.tenantId; permissions = $_.permissions }
+                    })
+                }
+                [pscustomobject]@{ Kind = 'AzureResource'; ObjectId = $resource.id; Properties = $props }
             }
         }
     }
@@ -582,6 +736,18 @@ function Get-AzureResourceInventory {
 function Get-AzureRbacInventory {
     $token = Get-ArmToken
     $headers = @{ Authorization = "Bearer $token" }
+    $managementGroups = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/providers/Microsoft.Management/managementGroups?api-version=2021-04-01'
+    foreach ($group in @($managementGroups.value)) {
+        $uri = "https://management.azure.com$($group.id)/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01"
+        $page = Invoke-RestMethod -Headers $headers -Uri $uri
+        foreach ($row in @($page.value)) {
+            [pscustomobject]@{ Kind = 'AzureRoleAssignment'; ObjectId = $row.id; Properties = @{
+                principalId = $row.properties.principalId
+                roleDefinitionId = $row.properties.roleDefinitionId
+                scope = $row.properties.scope
+            } }
+        }
+    }
     $subs = Invoke-RestMethod -Headers $headers -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01'
     foreach ($sub in @($subs.value)) {
         $uri = "https://management.azure.com/subscriptions/$($sub.subscriptionId)/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01"

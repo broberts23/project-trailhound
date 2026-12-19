@@ -1,18 +1,20 @@
-# Evidence catalogue
+# Evidence Catalogue
 
-This tool records technical conditions for a slice of ASD Essentials for enterprise IT. It does not rate an action not effective, partially effective, or fully effective. Indicators of good practice are cited from the assessment evidence guide published 15 October 2026. A person rates effectiveness.
+Identity Evidence gathers technical observations for a focused slice of [ASD Essentials for enterprise IT](https://www.cyber.gov.au/essentials/publication/essentials-for-enterprise-it), covering parts of **Identity services** and **Privileged environments**. It acts as an evidence feeder rather than an assessment engine: the indicators of good practice from the 15 October 2026 [assessment evidence guide](https://www.cyber.gov.au/essentials/publication/assessment-evidence-guide-for-enterprise-it) guide what the scripts collect, while determining whether an action is `not effective`, `partially effective`, or `fully effective` remains a human judgement.
 
-In scope, for Identity services and Privileged environments:
+## In-scope actions
 
-- IT.IDE-01.2. Current identity, computer, and Azure resource records this tool collects, plus drift. Coverage is those systems only.
-- IT.PRO-13.1. Enabled state, both last-logon attributes, RID 500 and RID 501, password-not-required. An approved exception is joined from `config/exceptions.json` when that file exists. A missing file leaves exception status unknown.
-- IT.PRO-13.4. Authentication method type and Conditional Access. SMS, voice, and push-only methods are recorded as not phishing-resistant. Coverage outside Entra is unknown.
-- IT.PRO-13.5. Domain controller and host protocol settings, plus Entra legacy-auth policy. A decommissioning plan is not inferred.
-- IT.PRO-13.6. `haslaps` and LAPS expiration-attribute presence. The password is not read. Uniqueness is unknown.
-- IT.PRO-12.1, IT.PRO-12.2, IT.PRO-12.3. Membership closure, role assignments, PIM eligibility, and the permission ledger. A completed access review is unknown.
-- IT.PRO-05.2. PIM policy fields and activation rows. Dedicated admin workstations are out of catalogue.
-- IT.PRO-04.3. Drift of collected settings against the previous successful run. An approved baseline document is not inferred.
+Each action below maps to specific directory, cloud, or configuration facts, along with explicit notes on what cannot be inferred from telemetry alone:
 
-Not collected, and not a pass: governance, secret scanning of code and file shares, dedicated admin workstations, administrative audit logs, backups, application control, patching, network segmentation, content filtering, and every other Essentials action.
+- **IT.IDE-01.2.** Tracks current identity, computer, and Azure resource records collected by this tool alongside run-to-run drift. Visibility stops at the directories and subscriptions in scope.
+- **IT.PRO-13.1.** Captures account enabled state, both last-logon attributes, built-in RID `500` and RID `501` status, and password-not-required flags. Approved exceptions can be joined from `config/exceptions.json` when present; otherwise, exception status remains `unknown`.
+- **IT.PRO-13.4.** Records Entra authentication method types and Conditional Access grant controls, explicitly distinguishing SMS, voice, and push-only methods from phishing-resistant MFA. Coverage outside Entra remains `unknown`.
+- **IT.PRO-13.5.** Observes domain controller and host protocol posture alongside Entra legacy-authentication blocking policies. It does not infer whether a time-bound decommissioning plan exists.
+- **IT.PRO-13.6.** Checks `haslaps` and whether LAPS password-expiration attributes are populated without ever reading password values. Whether passwords are truly unique across every host stays `unknown`.
+- **IT.PRO-12.1, IT.PRO-12.2, and IT.PRO-12.3.** Supplies group membership closures, active and eligible role assignments, and the raw permission ledger as inputs to access reviews, without assuming a review was completed.
+- **IT.PRO-05.2.** Collects PIM role management policy rules and activation schedule instances for time-bound privilege. Dedicated administrative workstations fall outside this catalogue.
+- **IT.PRO-04.3.** Surfaces configuration drift between the current snapshot and previous successful runs for settings collected by the tool, without inferring an approved baseline document.
 
-`model.FactEvidence.condition` is `true`, `false`, or `unknown`. `proves` is `configuration` or `operation`.
+## Out of scope
+
+Governance processes, secret scanning across codebases and file shares, dedicated admin workstations, centralized administrative audit logs, backups, application control, patching, network segmentation, content filtering, and all other Essentials actions are not collected here. In `model.FactEvidence`, `Condition` is recorded strictly as `true`, `false`, or `unknown`, and `Proves` as `configuration` or `operation`—an uncollected action is never treated as a pass.

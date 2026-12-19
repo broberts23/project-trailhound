@@ -14,6 +14,8 @@
     { "name": "Additional identity lists", "view": "model.vw_AdditionalIdentityLists" },
     { "name": "Replication rights", "view": "model.vw_ReplicationRights" },
     { "name": "Evidence", "view": "model.vw_Evidence" },
-    { "name": "Drift", "view": "model.vw_Drift" }
+    { "name": "Drift", "view": "model.vw_Drift" },
+    { "name": "Role assignments", "view": "model.vw_RoleAssignment" },
+    { "name": "Protocol facts", "view": "model.vw_ProtocolFacts" }
   ]
 }

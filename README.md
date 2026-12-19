@@ -1,18 +1,30 @@
 # Identity Evidence
 
-PowerShell 7.6 collectors inventory Active Directory, AD CS, protocol posture, Entra ID, PIM, and Azure resource metadata into self-hosted SQL Server. Power BI reads the `model` schema through an on-premises data gateway.
+Identity Evidence is a PowerShell 7.6 and SQL Server inventory pipeline for Active Directory, AD CS, protocol posture, Entra ID, PIM, and Azure resource access. It projects collected JSON snapshots into a relational star schema that Power BI reads through an on-premises data gateway.
 
-This is an evidence inventory for a slice of identity services and privileged environments. It does not rate an ASD Essentials assessment. BloodHound Community Edition is the source of the object model and of the report questions that are property filters or direct joins. It is not the runtime.
+The project borrows its object model and non-pathfinding report questions from BloodHound Community Edition while pairing them with an evidence catalogue covering a targeted slice of ASD Essentials for enterprise IT (Identity services and Privileged environments). It does not run a graph database, simulate attack paths, or assign compliance effectiveness ratings.
 
-- License: [LICENSE](LICENSE)
-- Attribution: [NOTICE](NOTICE)
-- Pin and upstream files: [docs/SOURCES.md](docs/SOURCES.md)
-- Pin upgrades: [docs/UPGRADING.md](docs/UPGRADING.md)
-- Evidence scope: [docs/evidence-catalogue.md](docs/evidence-catalogue.md)
-- Firewall and proxy: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+## Documentation
 
-Collectors run as a group managed service account on a dedicated Windows server, from a signed package that was imported. Task Scheduler starts each script. A supervisor flags a script that fails and a script that never starts. The health site reads the `health` schema and does not depend on Power BI.
+Start with the [wiki index](docs/README.md) or jump straight to the guide you need:
+
+- [Architecture](docs/architecture.md) — runtime flow, schema ownership, and security boundaries
+- [Deployment](docs/DEPLOYMENT.md) — host setup, database provisioning, service accounts, and firewall/proxy rules
+- [Collectors](docs/collectors.md) — collector names, sources, and excluded secret fields
+- [Database](docs/database.md) — `inventory`, `model`, and `health` schemas and least-privilege logins
+- [Reports](docs/reports.md) — Power BI project, SQL views, and mock report pages
+- [Operations](docs/operations.md) — Task Scheduler, supervisor alerts, health site, telemetry, and retention
+- [Evidence catalogue](docs/evidence-catalogue.md) — in-scope ASD Essentials actions and coverage limits
+- [Sources](docs/SOURCES.md) and [Upgrading](docs/UPGRADING.md) — pinned upstream commits and upgrade workflow
+- [LICENSE](LICENSE) and [NOTICE](NOTICE) — Apache-2.0 licensing and upstream attribution
+
+## Quick start
+
+Deploy the SQL Server database with `src/Install-IdentityDatabase.ps1`, then run an initial single-domain collection and model export under a read-only directory account:
 
 ```powershell
 pwsh -NoProfile -File ./src/Invoke-IdentityAudit.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local -Collectors User,Group,Membership
+pwsh -NoProfile -File ./src/Export-IdentitySemanticModel.ps1 -ConnectionString $env:IDENTITY_SQL -Scope contoso.local
 ```
+
+Scheduled collectors run as a group managed service account from an offline-imported, signed package. A 15-minute supervisor task checks heartbeats and raises local alerts whenever a collector fails or misses its schedule, backed by a standalone health site that has no dependency on Power BI.

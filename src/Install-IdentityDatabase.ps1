@@ -10,7 +10,7 @@ if (-not (Get-Command Invoke-Sqlcmd -ErrorAction SilentlyContinue)) {
     Import-Module SqlServer -ErrorAction Stop
 }
 $root = Split-Path $PSScriptRoot -Parent
-foreach ($file in @('sql\001_schemas.sql', 'sql\002_report_views.sql')) {
+foreach ($file in @('sql\001_schemas.sql', 'sql\002_report_views.sql', 'sql\003_model.sql')) {
     Invoke-Sqlcmd -ConnectionString $ConnectionString -InputFile (Join-Path $root $file) -AbortOnError
 }
 Write-Output "Applied $file"

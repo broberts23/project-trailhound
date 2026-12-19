@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "table",
+  "position": { "x": 24, "y": 24, "z": 0, "width": 900, "height": 480, "tabOrder": 0 },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            { "field": { "Column": { "Expression": { "SourceRef": { "Entity": "CollectionQuality" } }, "Property": "Kind" } }, "queryRef": "CollectionQuality.Kind" },
+            { "field": { "Column": { "Expression": { "SourceRef": { "Entity": "CollectionQuality" } }, "Property": "ObjectCount" } }, "queryRef": "CollectionQuality.ObjectCount" }
+          ]
+        }
+      }
+    }
+  }
+}

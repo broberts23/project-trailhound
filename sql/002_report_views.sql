@@ -88,3 +88,13 @@ CREATE OR ALTER VIEW model.vw_Drift AS
 SELECT ScopeId, ObjectId, Kind, ChangeType, Detail, RunId, PreviousRunId
 FROM model.FactDrift;
 GO
+
+CREATE OR ALTER VIEW model.vw_RoleAssignment AS
+SELECT ScopeId, PrincipalId, RoleId, AssignmentScope, State, Plane, RunId
+FROM model.FactRoleAssignment;
+GO
+
+CREATE OR ALTER VIEW model.vw_ProtocolFacts AS
+SELECT ScopeId, Computer, ControlName, ControlValue, RunId
+FROM model.FactProtocol;
+GO

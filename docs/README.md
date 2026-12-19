@@ -1,0 +1,17 @@
+# Identity Evidence Wiki
+
+This wiki explains how Identity Evidence works end to end, from the PowerShell collectors and the SQL Server database through to the Power BI semantic model and daily operations. It is written for teams deploying and operating the tool inside a network-connected PROTECTED environment.
+
+| Page | Summary |
+| --- | --- |
+| [Architecture](architecture.md) | Runtime components, how a collection run moves through SQL Server, and trust boundaries |
+| [Deployment](DEPLOYMENT.md) | Step-by-step installation, service accounts, first collection, and the firewall and proxy allow list |
+| [Collectors](collectors.md) | Supported collector names, data sources, parameters, and sensitive fields excluded from storage |
+| [Database](database.md) | Design of the `inventory`, `model`, and `health` schemas, database logins, and retention |
+| [Reports](reports.md) | Power BI project structure, SQL report views, and mock layouts for key pages |
+| [Operations](operations.md) | Task scheduling, missed-run supervision, health monitoring, OpenTelemetry, and retention |
+| [Evidence catalogue](evidence-catalogue.md) | How collected facts map to in-scope ASD Essentials actions and what remains unassessed |
+| [Sources](SOURCES.md) | Pinned upstream commits, vendored contract files, and cited documentation |
+| [Upgrading](UPGRADING.md) | How to review upstream schema changes and safely advance the pinned commit |
+
+If you are looking for a quick overview and a single command to get started, see the repository root [README](../README.md).

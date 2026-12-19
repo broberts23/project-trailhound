@@ -1,21 +1,23 @@
-# Upgrading the pin
+# Upgrading the Upstream Pin
 
-The pin is a lock. It is not a dependency on `main`. `docs/SOURCES.md` holds one BloodHound commit SHA plus the SharpHound and AzureHound SHAs. Every run row stores the BloodHound SHA in `schemaCommit`.
+The upstream BloodHound reference in [SOURCES](SOURCES.md) is an explicit contract lock rather than a live dependency on `main`. Every execution stored in `inventory.Run` records the pinned BloodHound commit SHA in `SchemaCommit`, keeping historical snapshots unambiguous across upgrades.
 
-Collectors persist cue `representation` strings.
+## How schema diffs behave
 
-- A new `representation` is a new field. Older documents omit it.
-- A removed `representation` is no longer collected. History keeps the old field.
-- A renamed `representation` needs an entry in `docs/schema-renames.json`. History is not rewritten in place.
-- A display-name or symbol change with the same `representation` is ignored.
+Because collectors persist the CUE `representation` property strings verbatim, evaluating an upstream schema change is mechanical:
 
-Steps:
+- A **new** `representation` adds a new JSON field; older historical documents simply omit it.
+- A **removed** `representation` stops being emitted by collectors while existing history retains the old field.
+- A **renamed** `representation` must be recorded in `docs/schema-renames.json` rather than rewriting historical documents in place.
+- A **display-name or symbol change** that preserves the `representation` string requires no collector change.
 
-1. Choose a newer BloodHound commit, usually the commit a release tag points at. Record the tag as a label.
-2. Diff the six vendored contract files from the pinned SHA to the candidate SHA. Diff the SharpHound collection-method list and the AzureHound `list` commands when those SHAs move.
-3. Classify each hunk before moving the pin. A new kind needs a collector. A new or edited prebuilt query updates `docs/query-map.json`: a property filter or direct join changes a report filter; a `shortestPath` or attack-edge walk stays `not-built`. A new `DomainMap` or `TenantMap` key adds a count only after the collector emits that kind.
-4. Update collectors, report filters, `NOTICE`, and `docs/SOURCES.md` together. Copy the new unmodified files under `third-party/specterops/bloodhound/<new-sha>/`. Do not edit the vendored copies. If a copy is annotated later, add a notice that the file changed.
-5. Commit that upgrade on `identity-audit`. Do not move the pin in a commit that leaves collectors or the query map behind.
-6. The next collection writes the new `schemaCommit`. Older runs keep the old SHA.
+## Upgrade workflow
 
-`model.FactDrift` compares two runs only when they share a `schemaCommit`, or when `docs/schema-renames.json` maps every renamed field between those SHAs.
+1. Pick a target BloodHound commit—typically the commit behind a release tag—and note the tag label for traceability.
+2. Diff the six vendored contract files between the current pin and the candidate SHA, along with SharpHound's collection methods and AzureHound's `list` commands if those SHAs are also advancing.
+3. Classify every change before moving the pin: a new object kind requires collector support so Collection quality does not show empty counts; a new or modified prebuilt query updates `docs/query-map.json` (property filters and direct joins update report views, while `shortestPath` and attack-edge queries stay `not-built`); and a new `DomainMap` or `TenantMap` entry is added only once collected.
+4. Update the PowerShell collectors, report views or filters, `NOTICE`, and `docs/SOURCES.md` together, placing unmodified copies of the new contract files under `third-party/specterops/bloodhound/<new-sha>/` (if a vendored file is ever annotated, add a prominent change notice per Apache-2.0 section 4(b)).
+5. Commit the complete upgrade as a single unit on `identity-audit` so the pin never moves ahead of the collectors or query map.
+6. Run the updated collectors; new runs will stamp the new `SchemaCommit` while older runs keep their original SHA.
+
+Note that `model.FactDrift` can only compare two runs accurately when both share the same `SchemaCommit`, or when `docs/schema-renames.json` accounts for every renamed field between them.

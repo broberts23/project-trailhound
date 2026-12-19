@@ -1,0 +1,66 @@
+model Model
+	culture: en-AU
+	defaultPowerBIDataSourceVersion: powerBI_V3
+
+table CollectionQuality
+	column ScopeId
+		dataType: string
+		sourceColumn: ScopeId
+	column Kind
+		dataType: string
+		sourceColumn: Kind
+	column ObjectCount
+		dataType: int64
+		sourceColumn: ObjectCount
+	partition CollectionQuality = m
+		mode: import
+		source =
+			let
+				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Data = Source{[Schema="model", Item="vw_CollectionQuality"]}[Data]
+			in
+				Data
+
+table AdHygiene
+	column ScopeId
+		dataType: string
+		sourceColumn: ScopeId
+	column ObjectId
+		dataType: string
+		sourceColumn: ObjectId
+	column Name
+		dataType: string
+		sourceColumn: Name
+	column IsPrivileged
+		dataType: boolean
+		sourceColumn: IsPrivileged
+	partition AdHygiene = m
+		mode: import
+		source =
+			let
+				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Data = Source{[Schema="model", Item="vw_AdHygiene"]}[Data]
+			in
+				Data
+
+table Evidence
+	column ActionId
+		dataType: string
+		sourceColumn: ActionId
+	column DomainName
+		dataType: string
+		sourceColumn: DomainName
+	column Condition
+		dataType: string
+		sourceColumn: Condition
+	column CoverageNote
+		dataType: string
+		sourceColumn: CoverageNote
+	partition Evidence = m
+		mode: import
+		source =
+			let
+				Source = Sql.Database("localhost", "IdentityEvidence"),
+				Data = Source{[Schema="model", Item="vw_Evidence"]}[Data]
+			in
+				Data
