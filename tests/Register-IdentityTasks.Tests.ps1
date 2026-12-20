@@ -24,7 +24,8 @@ Describe 'Register-IdentityTasks.ps1' {
                 RepetitionInterval  = $RepetitionInterval 
             }
         }
-        Mock Register-ScheduledTask { } -RemoveParameterType Action, Trigger
+        Mock New-ScheduledTaskPrincipal { [pscustomobject]@{ UserId = $UserId; LogonType = [string]$LogonType; RunLevel = [string]$RunLevel } }
+        Mock Register-ScheduledTask { } -RemoveParameterType Action, Trigger, Principal
     }
 
     Context 'with the shipped schedule' {
@@ -50,7 +51,7 @@ Describe 'Register-IdentityTasks.ps1' {
                 $TaskName -eq 'TrailHound-User' -and
                 $Action.Execute -eq 'pwsh.exe' -and
                 $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -SqlServer `"sql01`" -Database `"TrailHound`" -Scope `"contoso.local`" -Collectors User" -and
-                $User -eq $script:Account -and $Force
+                $Principal.UserId -eq $script:Account -and $Force
             }
         }
 
@@ -80,6 +81,14 @@ Describe 'Register-IdentityTasks.ps1' {
             }
         }
 
+        It 'runs every task with a password logon so a gMSA needs nobody logged on' {
+            Should-Invoke New-ScheduledTaskPrincipal -Times 1 -Exactly -ParameterFilter {
+                $UserId -eq $script:Account -and $LogonType -eq 'Password' -and $RunLevel -eq 'Limited'
+            }
+            Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Principal.UserId -ne $script:Account -or $Principal.LogonType -ne 'Password' }
+            Should-NotInvoke Register-ScheduledTask -ParameterFilter { $PSBoundParameters.ContainsKey('User') -or $PSBoundParameters.ContainsKey('Password') }
+        }
+
         It 'never writes a connection string into a task action' {
             Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Action.Arguments -match '-ConnectionString|Password\s*=|User ID\s*=|Pwd\s*=' }
         }
@@ -96,7 +105,7 @@ Describe 'Register-IdentityTasks.ps1' {
 
     It 'registers tasks under a supplied account' {
         & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account 'CONTOSO\svc-other$' | Out-Null
-        Should-NotInvoke Register-ScheduledTask -ParameterFilter { $User -ne 'CONTOSO\svc-other$' }
+        Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Principal.UserId -ne 'CONTOSO\svc-other$' }
     }
 
     It 'requires the task account' {

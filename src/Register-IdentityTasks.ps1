@@ -17,6 +17,8 @@ Set-StrictMode -Version 3.0
 $schedule = Get-Content (Join-Path (Split-Path $PSScriptRoot -Parent) 'schedule\collectors.json') -Raw | ConvertFrom-Json
 $audit = Join-Path $PSScriptRoot 'Invoke-IdentityAudit.ps1'
 $supervisor = Join-Path $PSScriptRoot 'Invoke-IdentitySupervisor.ps1'
+# Password logon lets Task Scheduler fetch the gMSA password and run with nobody logged on.
+$principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType Password -RunLevel Limited
 
 $requiredTargets = @{
     CaPosture = 'CaComputer'
@@ -52,10 +54,10 @@ foreach ($item in @($schedule.collectors)) {
     else {
         throw "Unsupported schedule hint '$hint' for $($item.name)."
     }
-    Register-ScheduledTask -TaskName "TrailHound-$($item.name)" -Action $action -Trigger $trigger -User $Account -Force | Out-Null
+    Register-ScheduledTask -TaskName "TrailHound-$($item.name)" -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
 }
 
 $watch = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument "-NoProfile -File `"$supervisor`" -SqlServer `"$SqlServer`" -Database `"$Database`""
 $watchTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)
-Register-ScheduledTask -TaskName 'TrailHound-Supervisor' -Action $watch -Trigger $watchTrigger -User $Account -Force | Out-Null
+Register-ScheduledTask -TaskName 'TrailHound-Supervisor' -Action $watch -Trigger $watchTrigger -Principal $principal -Force | Out-Null
 Write-Output 'Scheduled tasks registered from schedule/collectors.json.'

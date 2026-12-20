@@ -353,21 +353,76 @@ function ConvertTo-IdentityHealthHtml {
     $body.ToString()
 }
 
-function Get-EntraToken {
+function ConvertTo-Base64Url {
+    param([Parameter(Mandatory)][byte[]]$Bytes)
+    [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+}
+
+function Get-EntraClientCertificate {
+    param([Parameter(Mandatory)][string]$Thumbprint)
+    $store = [System.Security.Cryptography.X509Certificates.X509Store]::new('My', 'LocalMachine')
+    $store.Open('ReadOnly')
+    try {
+        $found = $store.Certificates.Find('FindByThumbprint', $Thumbprint, $false)
+    }
+    finally {
+        $store.Close()
+    }
+    if ($found.Count -eq 0) { throw "Certificate $Thumbprint is not in Cert:\LocalMachine\My." }
+    if (-not $found[0].HasPrivateKey) { throw "Certificate $Thumbprint has no private key on this host." }
+    $found[0]
+}
+
+function New-EntraClientAssertion {
+    param(
+        [Parameter(Mandatory)][string]$TenantId,
+        [Parameter(Mandatory)][string]$ClientId,
+        [Parameter(Mandatory)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate
+    )
+    $key = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($Certificate)
+    if (-not $key) { throw "Certificate $($Certificate.Thumbprint) has no RSA private key." }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $header = [ordered]@{
+        alg        = 'PS256'
+        typ        = 'JWT'
+        'x5t#S256' = ConvertTo-Base64Url ([System.Security.Cryptography.SHA256]::HashData($Certificate.RawData))
+    }
+    $claims = [ordered]@{
+        aud = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token"
+        iss = $ClientId
+        sub = $ClientId
+        jti = [guid]::NewGuid().ToString()
+        nbf = $now
+        exp = $now + 300
+    }
+    $unsigned = '{0}.{1}' -f (ConvertTo-Base64Url ([Text.Encoding]::UTF8.GetBytes(($header | ConvertTo-Json -Compress)))),
+        (ConvertTo-Base64Url ([Text.Encoding]::UTF8.GetBytes(($claims | ConvertTo-Json -Compress))))
+    $signature = $key.SignData([Text.Encoding]::ASCII.GetBytes($unsigned), [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pss)
+    "$unsigned.$(ConvertTo-Base64Url $signature)"
+}
+
+function Get-ClientCredentialToken {
+    param([Parameter(Mandatory)][string]$Scope)
     $tenant = $env:ENTRA_TENANT_ID
     $client = $env:ENTRA_CLIENT_ID
-    $secret = $env:ENTRA_CLIENT_SECRET
-    if (-not $tenant -or -not $client -or -not $secret) {
-        throw 'ENTRA_TENANT_ID, ENTRA_CLIENT_ID, and ENTRA_CLIENT_SECRET are required.'
+    $thumbprint = $env:ENTRA_CERT_THUMBPRINT
+    if (-not $tenant -or -not $client -or -not $thumbprint) {
+        throw 'ENTRA_TENANT_ID, ENTRA_CLIENT_ID, and ENTRA_CERT_THUMBPRINT are required.'
     }
+    $certificate = Get-EntraClientCertificate -Thumbprint $thumbprint
     $body = @{
-        client_id     = $client
-        client_secret = $secret
-        scope         = 'https://graph.microsoft.com/.default'
-        grant_type    = 'client_credentials'
+        client_id             = $client
+        scope                 = $Scope
+        grant_type            = 'client_credentials'
+        client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+        client_assertion      = New-EntraClientAssertion -TenantId $tenant -ClientId $client -Certificate $certificate
     }
     $token = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$tenant/oauth2/v2.0/token" -Body $body
     $token.access_token
+}
+
+function Get-EntraToken {
+    Get-ClientCredentialToken -Scope 'https://graph.microsoft.com/.default'
 }
 
 function Assert-TrustedNextLink {
@@ -408,15 +463,5 @@ function Invoke-ArmGet {
 }
 
 function Get-ArmToken {
-    $tenant = $env:ENTRA_TENANT_ID
-    $client = $env:ENTRA_CLIENT_ID
-    $secret = $env:ENTRA_CLIENT_SECRET
-    $body = @{
-        client_id     = $client
-        client_secret = $secret
-        scope         = 'https://management.azure.com/.default'
-        grant_type    = 'client_credentials'
-    }
-    $token = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$tenant/oauth2/v2.0/token" -Body $body
-    $token.access_token
+    Get-ClientCredentialToken -Scope 'https://management.azure.com/.default'
 }

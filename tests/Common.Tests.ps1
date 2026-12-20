@@ -494,16 +494,26 @@ Describe 'Get-OptionalProperty' {
 Describe 'Client credential tokens' {
     BeforeAll {
         $script:TokenResponse = Read-JsonFixture 'graph/token-client-credentials.json'
+        $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
+            'CN=trailhound-test', [System.Security.Cryptography.RSA]::Create(2048),
+            [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $script:Certificate = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
+    }
+
+    AfterAll {
+        $script:Certificate.Dispose()
     }
 
     BeforeEach {
         $script:SavedEnvironment = @{}
-        foreach ($name in 'ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET') {
+        foreach ($name in 'ENTRA_TENANT_ID', 'ENTRA_CLIENT_ID', 'ENTRA_CERT_THUMBPRINT', 'ENTRA_CLIENT_SECRET') {
             $script:SavedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
         }
         $env:ENTRA_TENANT_ID = '11111111-2222-3333-4444-555555555555'
         $env:ENTRA_CLIENT_ID = '66666666-7777-8888-9999-000000000000'
-        $env:ENTRA_CLIENT_SECRET = 'not-a-real-secret'
+        $env:ENTRA_CERT_THUMBPRINT = $script:Certificate.Thumbprint
+        $env:ENTRA_CLIENT_SECRET = 'must-not-be-sent'
+        Mock Get-EntraClientCertificate { $script:Certificate }
         Mock Invoke-RestMethod { $script:TokenResponse }
     }
 
@@ -528,18 +538,60 @@ Describe 'Client credential tokens' {
             $Body.grant_type -eq 'client_credentials' -and
             $Body.scope -eq $Scope -and
             $Body.client_id -eq '66666666-7777-8888-9999-000000000000' -and
-            $Body.client_secret -eq 'not-a-real-secret'
+            $Body.client_assertion_type -eq 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer' -and
+            $Body.client_assertion.Split('.').Count -eq 3 -and
+            -not $Body.ContainsKey('client_secret')
         }
+        Should-Invoke Get-EntraClientCertificate -Times 1 -Exactly -ParameterFilter { $Thumbprint -eq $script:Certificate.Thumbprint }
     }
 
-    It 'Get-EntraToken refuses to run without <Missing>' -ForEach @(
-        @{ Missing = 'ENTRA_TENANT_ID' }
-        @{ Missing = 'ENTRA_CLIENT_ID' }
-        @{ Missing = 'ENTRA_CLIENT_SECRET' }
+    It '<Function> refuses to run without <Missing>' -ForEach @(
+        @{ Function = 'Get-EntraToken'; Missing = 'ENTRA_TENANT_ID' }
+        @{ Function = 'Get-EntraToken'; Missing = 'ENTRA_CLIENT_ID' }
+        @{ Function = 'Get-EntraToken'; Missing = 'ENTRA_CERT_THUMBPRINT' }
+        @{ Function = 'Get-ArmToken'; Missing = 'ENTRA_CERT_THUMBPRINT' }
     ) {
         [Environment]::SetEnvironmentVariable($Missing, $null)
-        { Get-EntraToken } | Should-Throw -ExceptionMessage 'ENTRA_TENANT_ID, ENTRA_CLIENT_ID, and ENTRA_CLIENT_SECRET are required.'
+        { & $Function } | Should-Throw -ExceptionMessage 'ENTRA_TENANT_ID, ENTRA_CLIENT_ID, and ENTRA_CERT_THUMBPRINT are required.'
         Should-Invoke Invoke-RestMethod -Times 0
+    }
+
+    It 'signs a PS256 client assertion with the documented header and claims' {
+        $before = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $assertion = New-EntraClientAssertion -TenantId $env:ENTRA_TENANT_ID -ClientId $env:ENTRA_CLIENT_ID -Certificate $script:Certificate
+        $parts = $assertion.Split('.')
+        $decode = { param($Text) $padded = $Text.Replace('-', '+').Replace('_', '/'); $padded += '=' * ((4 - $padded.Length % 4) % 4); [Convert]::FromBase64String($padded) }
+        $header = [Text.Encoding]::UTF8.GetString((& $decode $parts[0])) | ConvertFrom-Json
+        $claims = [Text.Encoding]::UTF8.GetString((& $decode $parts[1])) | ConvertFrom-Json
+        $header.alg | Should-Be 'PS256'
+        $header.typ | Should-Be 'JWT'
+        $header.'x5t#S256' | Should-Be (ConvertTo-Base64Url ([System.Security.Cryptography.SHA256]::HashData($script:Certificate.RawData)))
+        $claims.aud | Should-Be 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token'
+        $claims.iss | Should-Be '66666666-7777-8888-9999-000000000000'
+        $claims.sub | Should-Be '66666666-7777-8888-9999-000000000000'
+        [guid]::Parse($claims.jti) | Should-NotBeNull
+        $claims.nbf | Should-BeGreaterThanOrEqual $before
+        ($claims.exp - $claims.nbf) | Should-Be 300
+        $publicKey = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($script:Certificate)
+        $publicKey.VerifyData([Text.Encoding]::ASCII.GetBytes("$($parts[0]).$($parts[1])"), (& $decode $parts[2]),
+            [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pss) | Should-BeTrue
+    }
+
+    It 'gives each assertion a fresh jti' {
+        $first = New-EntraClientAssertion -TenantId 't' -ClientId 'c' -Certificate $script:Certificate
+        $second = New-EntraClientAssertion -TenantId 't' -ClientId 'c' -Certificate $script:Certificate
+        $first.Split('.')[1] | Should-NotBe $second.Split('.')[1]
+    }
+
+    It 'refuses a certificate without a private key' {
+        $publicOnly = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($script:Certificate.RawData)
+        { New-EntraClientAssertion -TenantId 't' -ClientId 'c' -Certificate $publicOnly } | Should-Throw -ExceptionMessage '*has no RSA private key*'
+    }
+}
+
+Describe 'Get-EntraClientCertificate' {
+    It 'refuses a thumbprint that is not in the LocalMachine personal store' {
+        { Get-EntraClientCertificate -Thumbprint ('0' * 40) } | Should-Throw -ExceptionMessage "Certificate $('0' * 40) is not in Cert:\LocalMachine\My."
     }
 }
 

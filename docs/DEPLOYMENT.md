@@ -8,9 +8,9 @@ The design separates data collection, storage, health monitoring, and cloud repo
 
 | Host | Software | Role |
 | --- | --- | --- |
-| Collection host | Windows Server, PowerShell 7.6 (`pwsh`), RSAT is not required | Runs collectors, the supervisor, and the model export |
+| Collection host | Windows Server, PowerShell 7.6 (`pwsh`); the collectors need no RSAT, but installing the gMSAs needs the `RSAT-AD-PowerShell` feature | Runs collectors, the supervisor, the model export, and usually the health site |
 | SQL Server | SQL Server, database `TrailHound` | Stores `inventory`, `model`, and `health` |
-| Health host | PowerShell 7.6 | Runs `Start-IdentityHealthSite.ps1`; may share the collection host |
+| Health host | PowerShell 7.6 | Runs the `TrailHound-HealthSite` and `TrailHound-Telemetry` tasks; may share the collection host |
 | Gateway host | On-premises data gateway, HTTPS mode | Refreshes the Power BI dataset from SQL Server |
 | Build host | Outside the PROTECTED network | Builds and signs the package; the collection host never pulls from GitHub |
 
@@ -67,17 +67,28 @@ Row-level security hides any scope missing from `model.GatewayScope`. Members of
 
 ## 3. Configure collection identities and permissions
 
-For on-premises Active Directory, provision a group managed service account (for example, `CONTOSO\gmsa-identity$`) and grant it read access across the directory and SYSVOL so it can inspect Group Policy Preferences and GPO local-group templates. The scheduled tasks run as that account and reach SQL Server with integrated authentication, so it is the collector login from step 2.
+Everything on the collection host runs as one of three group managed service accounts: `CONTOSO\gmsa-identity$` for the collectors and supervisor, `CONTOSO\gmsa-health$` for the health site and telemetry, and `CONTOSO\gmsa-export$` for the model export. Create each with `New-ADServiceAccount -PrincipalsAllowedToRetrieveManagedPassword` naming the collection host's computer account, then on the collection host run `Install-ADServiceAccount` and `Test-ADServiceAccount` for each one and grant all three the **Log on as a batch job** user right. Every registration script below creates tasks with a password logon principal, so Task Scheduler retrieves the gMSA password itself and the tasks run whether or not anyone is logged on; no password is ever typed or stored.
+
+Separate accounts limit what a single compromised process can reach: the health site, the only network listener, can read `health` and nothing else. They do not protect against a local administrator on the collection host, who can run code as any of the three.
+
+For on-premises Active Directory, grant the collector account (`CONTOSO\gmsa-identity$`) read access across the directory and SYSVOL so it can inspect Group Policy Preferences and GPO local-group templates. The scheduled tasks run as that account and reach SQL Server with integrated authentication, so it is the collector login from step 2.
 
 Do not grant that account the confidential attributes. It needs no read on `ms-Mcs-AdmPwd`, `msLAPS-Password`, `msLAPS-EncryptedPassword`, or the other LAPS password attributes, and no control-access right on any attribute marked confidential. Every collector search names the attributes it loads: the LAPS collector asks only for the two expiration times, and the key credential collector counts `msDS-KeyCredentialLink` values without storing them. If an audit shows the account can read LAPS passwords, remove that right rather than relying on the collector not to ask.
 
-Collectors targeting Entra ID and Azure Resource Manager authenticate via an app registration whose credentials are supplied to the task environment (never stored in the package):
+Collectors targeting Entra ID and Azure Resource Manager authenticate as an app registration with a certificate, not a client secret. Each token request carries a short-lived assertion signed with the certificate's private key, which never leaves the collection host:
+
+1. On the collection host, create or enroll an RSA certificate (2048-bit or larger) in `Cert:\LocalMachine\My`. Mark the private key non-exportable if your PKI allows it.
+2. Grant `CONTOSO\gmsa-identity$` **Read** on the private key (certificate console, **All Tasks**, **Manage Private Keys**). Give no other TrailHound account access to it.
+3. Export the public certificate only (`.cer`) and upload it under **Certificates & secrets** on the app registration. Remove any client secrets from the registration.
+4. Set these machine-level environment variables on the collection host. None of them is a secret, so other processes reading them gains nothing:
 
 | Variable | Purpose |
 | --- | --- |
 | `ENTRA_TENANT_ID` | Tenant ID for the app registration |
 | `ENTRA_CLIENT_ID` | App registration client ID |
-| `ENTRA_CLIENT_SECRET` | Client secret, stored in the task environment rather than the package |
+| `ENTRA_CERT_THUMBPRINT` | Thumbprint of the certificate in `Cert:\LocalMachine\My` |
+
+Renew the certificate before it expires by uploading the replacement alongside the old one, updating `ENTRA_CERT_THUMBPRINT`, and then removing the old certificate from the registration.
 
 Grant and admin-consent these Microsoft Graph application permissions on the app registration: `User.Read.All`, `GroupMember.Read.All`, `Application.Read.All`, `Device.Read.All`, `Organization.Read.All`, `RoleManagement.Read.Directory`, `AdministrativeUnit.Read.All`, `Policy.Read.All`, `UserAuthenticationMethod.Read.All`, and optionally `AuditLog.Read.All`. For Azure Resource Manager inventory, assign the built-in Reader role to the app registration at the tenant root management group. Every ARM call the collectors make is a read (management groups, subscriptions, resource groups, resources, role assignments, and the Key Vault resource), so Reader covers them all. Key Vault access remains strictly on the management plane.
 
@@ -108,17 +119,30 @@ Use the registration script to create Task Scheduler entries for every enabled c
 pwsh -NoProfile -File .\src\Register-IdentityTasks.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Account 'CONTOSO\gmsa-identity$'
 ```
 
-`-Account` is required. The script refuses `SYSTEM`, `NETWORK SERVICE`, and `LOCAL SERVICE`, because those accounts carry far more than read rights on the host and would connect to SQL Server as the computer account. Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped. Remember to also schedule `Export-IdentitySemanticModel.ps1` after the daily collection window closes, and schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
+Run the registration scripts from an elevated session. `-Account` is required. They refuse `SYSTEM`, `NETWORK SERVICE`, and `LOCAL SERVICE`, because those accounts carry far more than read rights on the host and would connect to SQL Server as the computer account. Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped.
+
+Register the daily model export for each scope under the export account. It runs at 10:00 by default, after the shipped daily collectors and their grace periods; pass `-At` to move it:
+
+```powershell
+pwsh -NoProfile -File .\src\Register-IdentityExportTask.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Account 'CONTOSO\gmsa-export$'
+```
+
+Schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
+
+Before relying on the schedule, run `schtasks /query /tn TrailHound-User /v /fo list` and confirm **Logon Mode** is not **Interactive only**, then start one task with `Start-ScheduledTask` while nobody is logged on and check `inventory.Run`.
 
 ## 6. Start the health site
 
-Launch the lightweight HTTP status dashboard so operators can check collector health independently of Power BI:
+The lightweight HTTP status dashboard lets operators check collector health independently of Power BI. From an elevated session, register it and the telemetry export under the health account:
 
 ```powershell
-pwsh -NoProfile -File .\src\Start-IdentityHealthSite.ps1 -SqlServer sql01 -Database TrailHound -Prefix 'http://localhost:8088/'
+pwsh -NoProfile -File .\src\Register-IdentityHealthTasks.ps1 -SqlServer sql01 -Database TrailHound -Account 'CONTOSO\gmsa-health$' -Prefix 'http://localhost:8088/'
+Start-ScheduledTask -TaskName TrailHound-HealthSite
 ```
 
-Run it, and the telemetry export, as the health login from step 2. That account can only read `health`, so the page cannot be turned into a path to the collector's write rights. The site has no authentication of its own, so it refuses any `-Prefix` host other than `localhost`, `127.0.0.1`, or `[::1]`. If administrators should view it from their workstations without logging on to the host, publish it through an internal reverse proxy on TCP `443` that terminates TLS and requires Windows or SSO authentication before forwarding to the loopback port.
+The script first reserves the prefix for the health account with `netsh http add urlacl`, because a non-administrator cannot bind an HTTP.sys URL without a reservation. The reservation must match the prefix exactly; `localhost`, `127.0.0.1`, and `[::1]` are separate reservations. If the prefix is already reserved for a different account, the script stops rather than replacing it. It then registers `TrailHound-HealthSite` to start at boot with no execution time limit (Task Scheduler otherwise stops tasks after 72 hours) and three restarts a minute apart, and `TrailHound-Telemetry` to run every 15 minutes.
+
+The health account can only read `health`, so the page cannot be turned into a path to the collector's write rights. The site has no authentication of its own, so it refuses any `-Prefix` host other than `localhost`, `127.0.0.1`, or `[::1]`. If administrators should view it from their workstations without logging on to the host, publish it through an internal reverse proxy on TCP `443` that terminates TLS and requires Windows or SSO authentication before forwarding to the loopback port.
 
 ## 7. Connect Power BI through the gateway
 
