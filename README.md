@@ -13,6 +13,7 @@ Start with the [wiki index](docs/README.md) or jump straight to the guide you ne
 - [Architecture](docs/architecture.md) — runtime flow, schema ownership, and security boundaries
 - [Deployment](docs/DEPLOYMENT.md) — host setup, database provisioning, service accounts, and firewall/proxy rules
 - [Collectors](docs/collectors.md) — collector names, sources, and excluded secret fields
+- [Collection Map](docs/collection-map.md) — why each collector runs, bridging collected kinds to report views, BloodHound questions, and ASD Essentials actions
 - [Database](docs/database.md) — `inventory`, `model`, and `health` schemas and least-privilege logins
 - [Reports](docs/reports.md) — Power BI project, SQL views, and mock report pages
 - [Operations](docs/operations.md) — Task Scheduler, supervisor alerts, health site, telemetry, and retention
