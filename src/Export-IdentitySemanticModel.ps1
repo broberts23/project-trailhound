@@ -16,7 +16,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Integrated') { $ConnectionString = New-Ident
 
 $tables = @(
     'DimPrincipal', 'FactMembership', 'FactMembershipClosure', 'FactEvidence', 'FactDrift',
-    'CollectionQuality', 'FactPermission', 'FactRoleAssignment', 'FactPimPolicy', 'FactProtocol', 'FactHybridLink'
+    'CollectionQuality', 'FactPermission', 'FactRoleAssignment', 'FactPimPolicy', 'FactProtocol', 'FactHybridLink', 'ReportDocument'
 )
 foreach ($table in $tables) {
     Invoke-IdentitySql -ConnectionString $ConnectionString -Query "DELETE FROM model.$table WHERE ScopeId = @Scope" -Parameters @{ '@Scope' = $Scope } | Out-Null
@@ -38,6 +38,18 @@ SELECT d.ScopeId, d.ObjectId, d.Kind,
 FROM inventory.Document d
 JOIN inventory.CurrentSnapshot c ON c.RunId = d.RunId AND c.ScopeId = d.ScopeId AND c.Kind = d.Kind
 WHERE d.ScopeId = @Scope AND d.Kind IN (N'User', N'Computer', N'Group', N'EntraUser', N'ServicePrincipal', N'Device');
+
+INSERT INTO model.ReportDocument (ScopeId, Kind, ObjectId, Properties, RunId)
+SELECT d.ScopeId, d.Kind, d.ObjectId, d.Properties, d.RunId
+FROM inventory.Document d
+JOIN inventory.CurrentSnapshot c ON c.RunId = d.RunId AND c.ScopeId = d.ScopeId AND c.Kind = d.Kind
+WHERE d.ScopeId = @Scope AND d.Kind IN (
+    N'OU', N'GPO', N'Site', N'Trust', N'Domain',
+    N'EnterpriseCA', N'CertTemplate', N'RootCA', N'IssuancePolicy', N'CaPosture', N'DcProtocol', N'HostProtocol',
+    N'EntraRole', N'RoleAssignment', N'PimEligibility', N'PimActivation', N'PimPolicy', N'AuthMethod', N'ConditionalAccess',
+    N'Application', N'ServicePrincipal', N'HybridLink',
+    N'PasswordSettings', N'KeyCredentialLink', N'GppPasswordPresence', N'LapsPosture', N'Delegation', N'Acl'
+);
 "@ -Parameters @{ '@Scope' = $Scope } | Out-Null
 
 $dnToSid = @{}

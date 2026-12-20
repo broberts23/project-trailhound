@@ -7,6 +7,10 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'ConnectionString')][string]$ConnectionString,
     [Parameter(Mandatory, ParameterSetName = 'Integrated')][string]$SqlServer,
     [Parameter(ParameterSetName = 'Integrated')][string]$Database = 'TrailHound',
+    [ValidateScript({
+            $uri = $null
+            [Uri]::TryCreate($_, [UriKind]::Absolute, [ref]$uri) -and ($uri.Scheme -eq 'https' -or ($uri.Scheme -eq 'http' -and $uri.IsLoopback))
+        }, ErrorMessage = "OTLP endpoint '{0}' must use https unless it is a loopback collector.")]
     [string]$OtlpEndpoint = 'http://127.0.0.1:4318/v1/logs'
 )
 

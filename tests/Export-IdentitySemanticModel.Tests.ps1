@@ -199,10 +199,20 @@ Describe 'Export-IdentitySemanticModel.ps1' {
 
         It 'clears every model table for the scope first' {
             $deletes = Get-SqlCall '^DELETE FROM model\.'
-            $deletes.Count | Should-Be 11
+            $deletes.Count | Should-Be 12
             $deletes.Parameters | Should-All { $_['@Scope'] -eq 'contoso.local' }
             $TestState.SqlCalls[0].Query | Should-MatchString '^DELETE FROM model\.DimPrincipal'
             $TestState.Output | Should-Be 'Exported model for contoso.local'
+        }
+
+        It 'projects report documents from the current snapshot only' {
+            $projection = Get-SqlCall 'INSERT INTO model\.ReportDocument'
+            $projection.Count | Should-Be 1
+            $projection[0].Query | Should-MatchString '(?s)INSERT INTO model\.ReportDocument.*JOIN inventory\.CurrentSnapshot c ON c\.RunId = d\.RunId'
+            $projection[0].Parameters['@Scope'] | Should-Be 'contoso.local'
+            foreach ($kind in 'OU', 'CertTemplate', 'HostProtocol', 'AuthMethod', 'ServicePrincipal', 'HybridLink', 'LapsPosture', 'Acl') {
+                $projection[0].Query | Should-MatchString "N'$kind'"
+            }
         }
 
         It 'resolves member DNs to SIDs and keeps unresolved DNs' {

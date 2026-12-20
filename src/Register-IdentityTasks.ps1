@@ -7,7 +7,10 @@ param(
     [Parameter(Mandatory)][string]$SqlServer,
     [string]$Database = 'TrailHound',
     [Parameter(Mandatory)][string]$Scope,
-    [string]$Account = 'NT AUTHORITY\SYSTEM'
+    [Parameter(Mandatory)]
+    [ValidateScript({ $_.Trim() -notin 'NT AUTHORITY\SYSTEM', 'SYSTEM', 'LocalSystem', 'NT AUTHORITY\NETWORK SERVICE', 'NETWORK SERVICE', 'NT AUTHORITY\LOCAL SERVICE', 'LOCAL SERVICE' },
+        ErrorMessage = "Run the collection tasks as a dedicated least-privilege account such as a gMSA, not the built-in account '{0}'.")]
+    [string]$Account
 )
 
 Set-StrictMode -Version 3.0

@@ -358,7 +358,7 @@ Describe 'Invoke-LdapSearch' {
     }
 
     It 'forwards the search definition to the searcher wrapper' {
-        Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase 'DC=contoso,DC=local' -Server 'dc01' -SearchScope Base | Should-Be 'all-results'
+        Invoke-LdapSearch -Filter '(objectClass=group)' -SearchBase 'DC=contoso,DC=local' -Server 'dc01' -SearchScope Base -PropertiesToLoad objectSid | Should-Be 'all-results'
         Should-Invoke Get-LdapSearcher -Times 1 -Exactly -ParameterFilter {
             $Filter -eq '(objectClass=group)' -and $SearchBase -eq 'DC=contoso,DC=local' -and $Server -eq 'dc01' -and $SearchScope -eq 'Base'
         }
@@ -372,8 +372,16 @@ Describe 'Invoke-LdapSearch' {
     }
 
     It 'uses FindOne for -First' {
-        Invoke-LdapSearch -Filter '(objectClass=domainDNS)' -First | Should-Be 'one-result'
+        Invoke-LdapSearch -Filter '(objectClass=domainDNS)' -PropertiesToLoad minPwdLength -First | Should-Be 'one-result'
         $script:Searcher.Mode | Should-Be 'One'
+    }
+
+    It 'refuses an empty attribute list, which would load every readable attribute' -ForEach @(
+        @{ Properties = @() }
+        @{ Properties = $null }
+    ) {
+        { Invoke-LdapSearch -Filter '(objectClass=*)' -PropertiesToLoad $Properties } | Should-Throw -ExceptionMessage '*PropertiesToLoad*'
+        Should-Invoke Get-LdapSearcher -Times 0 -Exactly
     }
 
     It 'passes security mask text <Mask> that the real DirectorySearcher accepts' -ForEach @(
@@ -563,12 +571,22 @@ Describe 'Invoke-GraphGet' {
         $items.Count | Should-Be 1
         $items[0].appId | Should-Be '00000003-0000-0000-c000-000000000000'
     }
+
+    It 'refuses a <Link> next link without sending the token again' -ForEach @(
+        @{ Link = 'https://attacker.example/v1.0/applications?$skiptoken=x' }
+        @{ Link = 'http://graph.microsoft.com/v1.0/applications?$skiptoken=x' }
+        @{ Link = '/v1.0/applications?$skiptoken=x' }
+    ) {
+        Mock Invoke-RestMethod { [pscustomobject]@{ value = @([pscustomobject]@{ id = 'a' }); '@odata.nextLink' = $Link } }
+        { Invoke-GraphGet -Token 't' -Uri 'https://graph.microsoft.com/v1.0/applications' } | Should-Throw -ExceptionMessage '*Refusing to follow next link*'
+        Should-Invoke Invoke-RestMethod -Times 1 -Exactly
+    }
 }
 
 Describe 'Invoke-ArmGet' {
     It 'follows nextLink until a page omits it' {
         $first = Read-JsonFixture 'arm/subscriptions-list.json'
-        Mock Invoke-RestMethod { New-ODataPage } -ParameterFilter { $Uri.OriginalString -eq 'http://nextlink' }
+        Mock Invoke-RestMethod { New-ODataPage } -ParameterFilter { $Uri.OriginalString -eq $first.nextLink }
         Mock Invoke-RestMethod { $first } -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/subscriptions?api-version=2022-12-01' }
         $items = @(Invoke-ArmGet -Token 'arm-token' -Uri 'https://management.azure.com/subscriptions?api-version=2022-12-01')
         $items.Count | Should-Be 2
@@ -588,6 +606,17 @@ Describe 'Invoke-ArmGet' {
         Mock Invoke-RestMethod { New-ODataPage -Value @([pscustomobject]@{ id = 'a' }) -NextLinkName '@nextLink' -NextLink 'https://management.azure.com/next' } -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/first' }
         Should-BeCollection -Expected @('a', 'b') -Actual @((Invoke-ArmGet -Token 't' -Uri 'https://management.azure.com/first').id)
     }
+
+    It 'refuses a <Link> next link without sending the token again' -ForEach @(
+        @{ Link = 'https://attacker.example/subscriptions' }
+        @{ Link = 'http://management.azure.com/subscriptions' }
+        @{ Link = 'https://management.azure.com.attacker.example/subscriptions' }
+        @{ Link = 'https://management.azure.com:8443/subscriptions' }
+    ) {
+        Mock Invoke-RestMethod { New-ODataPage -Value @([pscustomobject]@{ id = 'a' }) -NextLinkName 'nextLink' -NextLink $Link }
+        { @(Invoke-ArmGet -Token 't' -Uri 'https://management.azure.com/first') } | Should-Throw -ExceptionMessage '*Refusing to follow next link*'
+        Should-Invoke Invoke-RestMethod -Times 1 -Exactly
+    }
 }
 
 Describe 'ConvertTo-IdentityHealthHtml' {
@@ -605,7 +634,13 @@ Describe 'ConvertTo-IdentityHealthHtml' {
             )).Rows
         $html = ConvertTo-IdentityHealthHtml -Rows @($rows)
         $html | Should-MatchString '<td>User</td><td>daily 02:00</td>'
-        $html | Should-MatchString '<td>1842</td><td>0</td><td>False</td>'
+        $html | Should-MatchString '<td>1842</td><td>0</td><td>False</td></tr>'
+        $html | Should-NotMatchString 'alert|Detail'
+    }
+
+    It 'HTML-encodes cell values' {
+        $rows = (New-TestDataTable -Rows @([ordered]@{ Collector = '<script>alert(1)</script>'; CronHint = 'daily'; LastSuccess = $null; LastFailure = $null; LastObjectCount = $null; LastExitCode = $null; Overdue = $false })).Rows
+        $html = ConvertTo-IdentityHealthHtml -Rows @($rows)
         $html | Should-MatchString '&lt;script&gt;alert\(1\)&lt;/script&gt;'
         $html | Should-NotMatchString '<script>'
     }
@@ -619,10 +654,9 @@ Describe 'ConvertTo-IdentityHealthHtml' {
                     LastObjectCount   = $null
                     LastExitCode      = $null
                     Overdue           = $true
-                    Detail            = $null 
                 }
             )).Rows
-        ConvertTo-IdentityHealthHtml -Rows @($rows) | Should-MatchString '<td>Laps</td><td>daily 03:40</td><td></td><td></td><td></td><td></td><td>True</td><td></td>'
+        ConvertTo-IdentityHealthHtml -Rows @($rows) | Should-MatchString '<td>Laps</td><td>daily 03:40</td><td></td><td></td><td></td><td></td><td>True</td></tr>'
     }
 
     It 'renders an empty table without rows' {

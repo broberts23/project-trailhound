@@ -23,43 +23,43 @@ GO
 
 CREATE OR ALTER VIEW model.vw_DirectoryStructure AS
 SELECT ScopeId, Kind, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind IN (N'OU', N'GPO', N'Site', N'Trust', N'Domain');
 GO
 
 CREATE OR ALTER VIEW model.vw_CertificatePolicy AS
 SELECT ScopeId, Kind, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind IN (N'EnterpriseCA', N'CertTemplate', N'RootCA', N'IssuancePolicy', N'CaPosture', N'DcProtocol');
 GO
 
 CREATE OR ALTER VIEW model.vw_ProtocolPosture AS
 SELECT ScopeId, Kind, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind IN (N'DcProtocol', N'HostProtocol');
 GO
 
 CREATE OR ALTER VIEW model.vw_EntraPrivileged AS
 SELECT ScopeId, Kind, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind IN (N'EntraRole', N'RoleAssignment', N'PimEligibility', N'PimActivation', N'PimPolicy', N'AuthMethod', N'ConditionalAccess');
 GO
 
 CREATE OR ALTER VIEW model.vw_AppRoleAssignments AS
 SELECT ScopeId, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind IN (N'Application', N'ServicePrincipal');
 GO
 
 CREATE OR ALTER VIEW model.vw_HybridOverlap AS
 SELECT ScopeId, ObjectId, Properties, RunId
-FROM inventory.Document
+FROM model.ReportDocument
 WHERE Kind = N'HybridLink';
 GO
 
 CREATE OR ALTER VIEW model.vw_AdditionalIdentityLists AS
 SELECT d.ScopeId, d.Kind, d.ObjectId, d.Properties, d.RunId
-FROM inventory.Document d
+FROM model.ReportDocument d
 WHERE d.Kind IN (N'PasswordSettings', N'KeyCredentialLink', N'GppPasswordPresence', N'LapsPosture', N'Delegation');
 GO
 
@@ -68,7 +68,7 @@ SELECT d.ScopeId, d.ObjectId,
     JSON_VALUE(ace.value, '$.trustee') AS TrusteeId,
     JSON_VALUE(ace.value, '$.objecttype') AS ObjectType,
     d.RunId
-FROM inventory.Document d
+FROM model.ReportDocument d
 CROSS APPLY OPENJSON(d.Properties, '$.aces') AS ace
 WHERE d.Kind = N'Acl'
   AND JSON_VALUE(ace.value, '$.objecttype') IN (

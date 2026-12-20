@@ -82,19 +82,50 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundGa
     CREATE ROLE TrailHoundGateway;
 GO
 
-GRANT SELECT ON SCHEMA::model TO TrailHoundGateway;
+REVOKE SELECT ON SCHEMA::model FROM TrailHoundGateway;
+DENY SELECT ON SCHEMA::inventory TO TrailHoundGateway;
+DENY SELECT ON model.GatewayScope TO TrailHoundGateway;
 GRANT SELECT ON SCHEMA::health TO TrailHoundGateway;
+GO
+
+-- The gateway reads report views only; row-level security on the underlying model tables filters by the caller.
+DECLARE @grantViews nvarchar(max) = N'';
+SELECT @grantViews += N'GRANT SELECT ON model.' + QUOTENAME(name) + N' TO TrailHoundGateway;'
+FROM sys.views
+WHERE schema_id = SCHEMA_ID(N'model');
+EXEC sys.sp_executesql @grantViews;
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundCollector')
     CREATE ROLE TrailHoundCollector;
 GO
 
--- MERGE into inventory.CurrentSnapshot and health.* needs SELECT alongside INSERT and UPDATE.
-GRANT SELECT, INSERT, UPDATE ON SCHEMA::inventory TO TrailHoundCollector;
-GRANT SELECT, INSERT, UPDATE ON SCHEMA::health TO TrailHoundCollector;
+REVOKE SELECT, INSERT, UPDATE ON SCHEMA::inventory FROM TrailHoundCollector;
+REVOKE SELECT, INSERT, UPDATE ON SCHEMA::health FROM TrailHoundCollector;
+GO
+
+-- Collected documents are append-only: a run is opened, its documents inserted, then the run is closed and published.
+GRANT INSERT ON inventory.Run TO TrailHoundCollector;
+GRANT SELECT (RunId, Collector) ON inventory.Run TO TrailHoundCollector;
+GRANT UPDATE (FinishedAt, ExitCode, Status, ObjectCount, ErrorMessage) ON inventory.Run TO TrailHoundCollector;
+GRANT INSERT ON inventory.Document TO TrailHoundCollector;
+-- The HybridLink collector reads the current EntraUser snapshot.
+GRANT SELECT ON inventory.Document TO TrailHoundCollector;
+DENY UPDATE ON inventory.Document TO TrailHoundCollector;
+-- MERGE needs SELECT alongside INSERT and UPDATE.
+GRANT SELECT, INSERT, UPDATE ON inventory.CurrentSnapshot TO TrailHoundCollector;
+GRANT SELECT, INSERT, UPDATE ON health.Schedule TO TrailHoundCollector;
+GRANT SELECT, INSERT, UPDATE ON health.Heartbeat TO TrailHoundCollector;
 DENY DELETE ON SCHEMA::inventory TO TrailHoundCollector;
 DENY DELETE ON SCHEMA::health TO TrailHoundCollector;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'TrailHoundHealth')
+    CREATE ROLE TrailHoundHealth;
+GO
+
+-- The health site and telemetry export only read collector status.
+GRANT SELECT ON SCHEMA::health TO TrailHoundHealth;
 GO
 
 GRANT SELECT ON SCHEMA::inventory TO TrailHoundExport;
@@ -105,7 +136,7 @@ DECLARE @tables TABLE (Name sysname);
 INSERT INTO @tables (Name)
 VALUES (N'DimPrincipal'), (N'FactMembership'), (N'FactMembershipClosure'), (N'FactDrift'),
        (N'FactEvidence'), (N'FactPermission'), (N'CollectionQuality'), (N'FactRoleAssignment'),
-       (N'FactPimPolicy'), (N'FactProtocol'), (N'FactHybridLink');
+       (N'FactPimPolicy'), (N'FactProtocol'), (N'FactHybridLink'), (N'ReportDocument');
 
 DECLARE @name sysname;
 DECLARE table_cursor CURSOR LOCAL FOR SELECT Name FROM @tables;

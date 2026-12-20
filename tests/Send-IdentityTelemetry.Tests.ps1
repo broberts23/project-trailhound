@@ -54,7 +54,7 @@ Describe 'Send-IdentityTelemetry.ps1' {
     Context 'payload' {
         BeforeEach {
             Mock Invoke-RestMethod { $TestState.Body = $Body }
-            & $TestState.Telemetry -ConnectionString 'Server=sql01' -OtlpEndpoint 'http://otel.contoso.local:4318/v1/logs'
+            & $TestState.Telemetry -ConnectionString 'Server=sql01' -OtlpEndpoint 'https://otel.contoso.local:4318/v1/logs'
             $TestState.Records = @(($TestState.Body | ConvertFrom-Json).resourceLogs[0].scopeLogs[0].logRecords)
         }
 
@@ -82,6 +82,26 @@ Describe 'Send-IdentityTelemetry.ps1' {
             $TestState.Records[0].body.stringValue | Should-Be 'User overdue=False exit=0 objects=1842 Last success.'
             $TestState.Records[1].body.stringValue | Should-Be 'Laps overdue=True exit= objects= No successful run is recorded.'
         }
+    }
+
+    It 'accepts the endpoint <Endpoint>' -ForEach @(
+        @{ Endpoint = 'http://localhost:4318/v1/logs' }
+        @{ Endpoint = 'http://[::1]:4318/v1/logs' }
+        @{ Endpoint = 'https://otel.contoso.local:4318/v1/logs' }
+    ) {
+        & $TestState.Telemetry -ConnectionString 'Server=sql01' -OtlpEndpoint $Endpoint
+        Should-Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri.OriginalString -eq $Endpoint }
+    }
+
+    It 'refuses the cleartext or malformed endpoint <Endpoint>' -ForEach @(
+        @{ Endpoint = 'http://otel.contoso.local:4318/v1/logs' }
+        @{ Endpoint = 'http://10.0.0.5:4318/v1/logs' }
+        @{ Endpoint = 'ftp://127.0.0.1/v1/logs' }
+        @{ Endpoint = 'otel.contoso.local:4318' }
+    ) {
+        { & $TestState.Telemetry -ConnectionString 'Server=sql01' -OtlpEndpoint $Endpoint } | Should-Throw -ExceptionMessage '*must use https unless it is a loopback collector*'
+        Should-NotInvoke Invoke-RestMethod
+        Should-NotInvoke Invoke-IdentitySql
     }
 
     It 'sends an empty record list when no heartbeat exists' {

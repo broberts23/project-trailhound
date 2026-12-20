@@ -49,7 +49,7 @@ Describe 'Azure collectors' {
         }
 
         It 'follows the subscription nextLink' {
-            Should-Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri.OriginalString -eq 'http://nextlink' }
+            Should-Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter { $Uri.OriginalString -eq 'https://management.azure.com/subscriptions?api-version=2022-12-01&$skiptoken=page2' }
             $subscriptions = @($script:Rows | Where-Object Kind -eq 'Subscription')
             Should-BeCollection -Expected @($script:FirstSubscription, $script:SecondSubscription) -Actual @($subscriptions.ObjectId)
             $subscriptions[1].Properties.parent.Count | Should-Be 2

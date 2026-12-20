@@ -1,5 +1,5 @@
 {
-  "nextLink": "http://nextlink",
+  "nextLink": "https://management.azure.com/subscriptions?api-version=2022-12-01&$skiptoken=page2",
   "value": [
     {
       "authorizationSource": "RoleBased",

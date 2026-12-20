@@ -255,7 +255,7 @@ function Invoke-LdapSearch {
         [Parameter(Mandatory)][string]$Filter,
         [string]$SearchBase,
         [string]$Server,
-        [string[]]$PropertiesToLoad = @(),
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string[]]$PropertiesToLoad,
         [string]$SecurityMasks = 'None',
         [System.DirectoryServices.SearchScope]$SearchScope = 'Subtree',
         [switch]$First
@@ -338,10 +338,10 @@ function New-IdentityHealthListener {
 
 function ConvertTo-IdentityHealthHtml {
     param([object[]]$Rows = @())
-    $columns = 'Collector', 'CronHint', 'LastSuccess', 'LastFailure', 'LastObjectCount', 'LastExitCode', 'Overdue', 'Detail'
+    $columns = 'Collector', 'CronHint', 'LastSuccess', 'LastFailure', 'LastObjectCount', 'LastExitCode', 'Overdue'
     $body = [System.Text.StringBuilder]::new()
     [void]$body.Append('<!DOCTYPE html><html><head><meta charset="utf-8"><title>TrailHound health</title></head><body>')
-    [void]$body.Append('<h1>Collector health</h1><table border="1"><tr><th>Collector</th><th>Schedule</th><th>Last success</th><th>Last failure</th><th>Objects</th><th>Exit</th><th>Overdue</th><th>Detail</th></tr>')
+    [void]$body.Append('<h1>Collector health</h1><table border="1"><tr><th>Collector</th><th>Schedule</th><th>Last success</th><th>Last failure</th><th>Objects</th><th>Exit</th><th>Overdue</th></tr>')
     foreach ($row in $Rows) {
         [void]$body.Append('<tr>')
         foreach ($column in $columns) {
@@ -370,6 +370,14 @@ function Get-EntraToken {
     $token.access_token
 }
 
+function Assert-TrustedNextLink {
+    param([Parameter(Mandatory)][string]$Uri, [Parameter(Mandatory)][string]$HostName)
+    $parsed = $null
+    if (-not [Uri]::TryCreate($Uri, [UriKind]::Absolute, [ref]$parsed) -or $parsed.Scheme -ne 'https' -or $parsed.Host -ne $HostName -or -not $parsed.IsDefaultPort) {
+        throw "Refusing to follow next link '$Uri': only https://$HostName is trusted with the bearer token."
+    }
+}
+
 function Invoke-GraphGet {
     param([Parameter(Mandatory)][string]$Token, [Parameter(Mandatory)][string]$Uri)
     $headers = @{ Authorization = "Bearer $Token" }
@@ -381,6 +389,7 @@ function Invoke-GraphGet {
         if (-not $value) { $items += $page; break }
         $items += @($value.Value)
         $next = Get-OptionalProperty $page '@odata.nextLink'
+        if ($next) { Assert-TrustedNextLink -Uri $next -HostName 'graph.microsoft.com' }
     }
     $items
 }
@@ -394,6 +403,7 @@ function Invoke-ArmGet {
         @($page.value)
         $next = Get-OptionalProperty $page 'nextLink'
         if (-not $next) { $next = Get-OptionalProperty $page '@nextLink' }
+        if ($next) { Assert-TrustedNextLink -Uri $next -HostName 'management.azure.com' }
     }
 }
 

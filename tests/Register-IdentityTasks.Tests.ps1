@@ -5,6 +5,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'TestHelpers.ps1')
     $script:Register = Join-Path $script:SourceRoot 'Register-IdentityTasks.ps1'
     $script:Audit = Join-Path $script:SourceRoot 'Invoke-IdentityAudit.ps1'
+    $script:Account = 'CONTOSO\gmsa-identity$'
     $script:Schedule = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'schedule\collectors.json') -Raw | ConvertFrom-Json
 }
 
@@ -28,7 +29,7 @@ Describe 'Register-IdentityTasks.ps1' {
 
     Context 'with the shipped schedule' {
         BeforeEach {
-            $script:Output = & $script:Register -SqlServer 'sql01' -Scope 'contoso.local'
+            $script:Output = & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account $script:Account
         }
 
         It 'registers one task per enabled collector plus the supervisor' {
@@ -49,7 +50,7 @@ Describe 'Register-IdentityTasks.ps1' {
                 $TaskName -eq 'TrailHound-User' -and
                 $Action.Execute -eq 'pwsh.exe' -and
                 $Action.Arguments -eq "-NoProfile -File `"$script:Audit`" -SqlServer `"sql01`" -Database `"TrailHound`" -Scope `"contoso.local`" -Collectors User" -and
-                $User -eq 'NT AUTHORITY\SYSTEM' -and $Force
+                $User -eq $script:Account -and $Force
             }
         }
 
@@ -89,13 +90,28 @@ Describe 'Register-IdentityTasks.ps1' {
     }
 
     It 'passes a named database through to every task' {
-        & $script:Register -SqlServer 'sql01\audit' -Database 'TrailHoundTest' -Scope 'contoso.local' | Out-Null
+        & $script:Register -SqlServer 'sql01\audit' -Database 'TrailHoundTest' -Scope 'contoso.local' -Account $script:Account | Out-Null
         Should-NotInvoke Register-ScheduledTask -ParameterFilter { $Action.Arguments -notlike '* -SqlServer "sql01\audit" -Database "TrailHoundTest"*' }
     }
 
     It 'registers tasks under a supplied account' {
-        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account 'CONTOSO\svc-identity$' | Out-Null
-        Should-NotInvoke Register-ScheduledTask -ParameterFilter { $User -ne 'CONTOSO\svc-identity$' }
+        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account 'CONTOSO\svc-other$' | Out-Null
+        Should-NotInvoke Register-ScheduledTask -ParameterFilter { $User -ne 'CONTOSO\svc-other$' }
+    }
+
+    It 'requires the task account' {
+        (Get-Command $script:Register).Parameters['Account'].Attributes.Where({ $_ -is [System.Management.Automation.ParameterAttribute] }).Mandatory | Should-BeTrue
+    }
+
+    It 'refuses the built-in account <Account>' -ForEach @(
+        @{ Account = 'NT AUTHORITY\SYSTEM' }
+        @{ Account = 'SYSTEM' }
+        @{ Account = 'nt authority\system' }
+        @{ Account = 'NT AUTHORITY\NETWORK SERVICE' }
+        @{ Account = 'NT AUTHORITY\LOCAL SERVICE' }
+    ) {
+        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account $Account } | Should-Throw -ExceptionMessage '*dedicated least-privilege account*'
+        Should-NotInvoke Register-ScheduledTask
     }
 
     It 'schedules every collector the audit script can run' {
@@ -115,7 +131,7 @@ Describe 'Register-IdentityTasks.ps1' {
 
     It 'appends schedule arguments as comma-joined values' {
         Mock Get-Content { '{"collectors":[{"name":"LocalGroup","cronHint":"daily 02:00","intervalHours":24,"graceMinutes":60,"enabled":true,"arguments":{"ComputerName":["ws01","srv01"]}}]}' } -ParameterFilter { $Path -like '*schedule\collectors.json' }
-        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' | Out-Null
+        & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account $script:Account | Out-Null
         Should-Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
             $TaskName -eq 'TrailHound-LocalGroup' -and $Action.Arguments -like '*-Collectors LocalGroup -ComputerName "ws01,srv01"'
         }
@@ -128,13 +144,13 @@ Describe 'Register-IdentityTasks.ps1' {
     ) {
         $json = '{"collectors":[{"name":"' + $Name + '","cronHint":"daily 02:00","intervalHours":24,"graceMinutes":60,"enabled":true' + $Arguments + '}]}'
         Mock Get-Content { $json } -ParameterFilter { $Path -like '*schedule\collectors.json' }
-        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' } | Should-Throw -ExceptionMessage "Collector $Name is enabled but schedule/collectors.json lists no $Target targets for it."
+        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account $script:Account } | Should-Throw -ExceptionMessage "Collector $Name is enabled but schedule/collectors.json lists no $Target targets for it."
         Should-NotInvoke Register-ScheduledTask
     }
 
     It 'refuses a schedule hint it cannot translate' {
         Mock Get-Content { '{"collectors":[{"name":"User","cronHint":"monthly 1 02:00","intervalHours":720,"graceMinutes":60,"enabled":true}]}' } -ParameterFilter { $Path -like '*schedule\collectors.json' }
-        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' } | Should-Throw -ExceptionMessage "Unsupported schedule hint 'monthly 1 02:00' for User."
+        { & $script:Register -SqlServer 'sql01' -Scope 'contoso.local' -Account $script:Account } | Should-Throw -ExceptionMessage "Unsupported schedule hint 'monthly 1 02:00' for User."
         Should-NotInvoke Register-ScheduledTask
     }
 }

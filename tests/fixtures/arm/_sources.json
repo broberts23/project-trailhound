@@ -12,8 +12,8 @@
     "url": "https://github.com/Azure/azure-rest-api-specs/blob/da3bbe59ba9d7c03f07679671bbdf2112a86abf0/specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/examples/GetSubscriptions.json",
     "section": "responses.200.body (operation Subscriptions_List, example GetAllSubscriptions)",
     "apiVersion": "2022-12-01",
-    "verbatim": true,
-    "notes": "Extracted responses.200.body; values unchanged, re-serialized with 2-space indent. Identical to the Sample response on https://learn.microsoft.com/en-us/rest/api/resources/subscriptions/list?view=rest-resources-2022-12-01."
+    "verbatim": false,
+    "notes": "Extracted responses.200.body, re-serialized with 2-space indent. Identical to the Sample response on https://learn.microsoft.com/en-us/rest/api/resources/subscriptions/list?view=rest-resources-2022-12-01 except nextLink: the example's placeholder 'http://nextlink' is replaced with an https://management.azure.com link, because Invoke-ArmGet refuses to send the bearer token anywhere else."
   },
   {
     "file": "keyvault-vault-get.json",

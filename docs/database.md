@@ -61,9 +61,10 @@ Historical runs stay in place until `src/Invoke-IdentityRetention.ps1` trims rec
 | `model.FactDrift` | Objects added or modified relative to an earlier collected run |
 | `model.FactEvidence` | Technical observations (`true`, `false`, or `unknown`) for in-scope ASD Essentials actions, with no effectiveness rating |
 | `model.CollectionQuality` | Object counts per kind for the active snapshot |
+| `model.ReportDocument` | Current-snapshot documents for the structural, policy, privileged-access, and identity-list report views |
 | `model.GatewayScope` | Mapping of gateway database logins to authorized `ScopeId` values |
 
-Power BI connects to the views defined in `sql/002_report_views.sql`. Most views read the flattened `model` tables directly, while structural and policy views that have not yet been decomposed expose columns over `inventory.Document`.
+Power BI connects to the views defined in `sql/002_report_views.sql`. Every view reads `model` tables only: the flattened facts, or `model.ReportDocument` for structural and policy views that have not yet been decomposed. No view reads `inventory`, so history and unauthorized scopes stay out of the gateway's reach.
 
 ## The health schema
 
@@ -76,13 +77,14 @@ Operational monitoring stays decoupled from identity data in the `health` schema
 
 ## Logins and least privilege
 
-Splitting SQL permissions across four logins ensures neither the collection host nor the Power BI gateway holds excess rights.
+Splitting SQL permissions across five logins ensures neither the collection host nor the Power BI gateway holds excess rights.
 
 | Login | Database role | Permitted actions |
 | --- | --- | --- |
-| Collector | `TrailHoundCollector` | Insert runs and documents, advance `CurrentSnapshot`, and update `Heartbeat` and `Schedule`; `DELETE` on `inventory` and `health` is denied |
+| Collector | `TrailHoundCollector` | Insert runs and documents, close a run through the `FinishedAt`, `ExitCode`, `Status`, `ObjectCount`, and `ErrorMessage` columns, advance `CurrentSnapshot`, and update `Heartbeat` and `Schedule`. It reads only run keys and documents. `UPDATE` on `inventory.Document` and `DELETE` on `inventory` and `health` are denied |
+| Health | `TrailHoundHealth` | Read `health` for the health site and telemetry export |
 | Export | `TrailHoundExport` | Read `inventory` and replace `model` rows for any scope; row-level security lets this role through |
-| Gateway | `TrailHoundGateway` | Read `model` and `health`, filtered to scopes present in `model.GatewayScope` |
+| Gateway | `TrailHoundGateway` | Read the `model` report views and `health`; every `model` table under a view is filtered to scopes present in `model.GatewayScope`. `inventory` and `model.GatewayScope` are denied |
 | Administrator | `db_owner` | Schema deployment, retention deletes, and login/role management |
 
-`sql/003_model.sql` creates the three roles, their schema grants, and the row-level security policies. Creating the Windows or SQL logins, adding them to the roles, and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).
+`sql/003_model.sql` creates the roles, their grants, and the row-level security policies. The unit suite checks these scripts statically; it does not run them against SQL Server, so apply them to a test database before relying on a change. Creating the Windows or SQL logins, adding them to the roles, and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).

@@ -42,19 +42,21 @@ pwsh -NoProfile -File .\src\Install-IdentityDatabase.ps1 -ConnectionString $env:
 
 This creates the `TrailHound` database if it does not yet exist and applies `sql/001_schemas.sql`, `sql/002_report_views.sql`, and `sql/003_model.sql`.
 
-Next, create four distinct SQL or Windows logins so duties stay separated, and keep all credentials outside the repository:
+Next, create five distinct SQL or Windows logins so duties stay separated, and keep all credentials outside the repository:
 
 | Login | Role and rights | Used by |
 | --- | --- | --- |
-| Collector login | `TrailHoundCollector`: select, insert and update on `inventory` and `health`; delete is denied | Collection tasks, supervisor, health site, telemetry |
+| Collector login | `TrailHoundCollector`: insert `inventory.Run` and `inventory.Document`; update only the completion columns of `inventory.Run`; select, insert and update `inventory.CurrentSnapshot`, `health.Schedule` and `health.Heartbeat`; read current documents for hybrid links. Updating documents and all deletes are denied | Collection tasks and supervisor |
+| Health login | `TrailHoundHealth`: read `health` only | Health site and telemetry export |
 | Export login | `TrailHoundExport`: read `inventory`; select, insert, update and delete on `model` | `Export-IdentitySemanticModel.ps1` |
-| Gateway login | `TrailHoundGateway`: read `model` and `health` only | On-premises data gateway |
+| Gateway login | `TrailHoundGateway`: read the `model` report views and `health` only; `inventory` and `model.GatewayScope` are denied | On-premises data gateway |
 | Administrator | `db_owner`: schema install, retention cleanup, and login grants | Manual maintenance and retention |
 
-`sql/003_model.sql` creates all three roles and their grants. Creating the logins and adding them to the roles is up to you. The collector and export logins are Windows logins for the accounts that run those tasks, and the gateway must also be told which `ScopeId` values it may read through `model.GatewayScope`:
+`sql/003_model.sql` creates all four roles and their grants. Creating the logins and adding them to the roles is up to you. The collector, health, and export logins are Windows logins for the accounts that run those tasks, and the gateway must also be told which `ScopeId` values it may read through `model.GatewayScope`:
 
 ```sql
 ALTER ROLE TrailHoundCollector ADD MEMBER [CONTOSO\gmsa-identity$];
+ALTER ROLE TrailHoundHealth ADD MEMBER [CONTOSO\gmsa-health$];
 ALTER ROLE TrailHoundExport ADD MEMBER [CONTOSO\gmsa-export$];
 ALTER ROLE TrailHoundGateway ADD MEMBER [CONTOSO\pbi-gateway];
 INSERT INTO model.GatewayScope (LoginName, ScopeId)
@@ -66,6 +68,8 @@ Row-level security hides any scope missing from `model.GatewayScope`. Members of
 ## 3. Configure collection identities and permissions
 
 For on-premises Active Directory, provision a group managed service account (for example, `CONTOSO\gmsa-identity$`) and grant it read access across the directory and SYSVOL so it can inspect Group Policy Preferences and GPO local-group templates. The scheduled tasks run as that account and reach SQL Server with integrated authentication, so it is the collector login from step 2.
+
+Do not grant that account the confidential attributes. It needs no read on `ms-Mcs-AdmPwd`, `msLAPS-Password`, `msLAPS-EncryptedPassword`, or the other LAPS password attributes, and no control-access right on any attribute marked confidential. Every collector search names the attributes it loads: the LAPS collector asks only for the two expiration times, and the key credential collector counts `msDS-KeyCredentialLink` values without storing them. If an audit shows the account can read LAPS passwords, remove that right rather than relying on the collector not to ask.
 
 Collectors targeting Entra ID and Azure Resource Manager authenticate via an app registration whose credentials are supplied to the task environment (never stored in the package):
 
@@ -104,7 +108,7 @@ Use the registration script to create Task Scheduler entries for every enabled c
 pwsh -NoProfile -File .\src\Register-IdentityTasks.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Account 'CONTOSO\gmsa-identity$'
 ```
 
-Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped. Remember to also schedule `Export-IdentitySemanticModel.ps1` after the daily collection window closes, and schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
+`-Account` is required. The script refuses `SYSTEM`, `NETWORK SERVICE`, and `LOCAL SERVICE`, because those accounts carry far more than read rights on the host and would connect to SQL Server as the computer account. Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped. Remember to also schedule `Export-IdentitySemanticModel.ps1` after the daily collection window closes, and schedule `Invoke-IdentityRetention.ps1` under an administrator login as described in [Operations](operations.md).
 
 ## 6. Start the health site
 
@@ -114,7 +118,7 @@ Launch the lightweight HTTP status dashboard so operators can check collector he
 pwsh -NoProfile -File .\src\Start-IdentityHealthSite.ps1 -SqlServer sql01 -Database TrailHound -Prefix 'http://localhost:8088/'
 ```
 
-By default it listens locally on HTTP port `8088`. If administrators should view it from their workstations without logging on to the host, place it behind an internal TLS reverse proxy on TCP `443`.
+Run it, and the telemetry export, as the health login from step 2. That account can only read `health`, so the page cannot be turned into a path to the collector's write rights. The site has no authentication of its own, so it refuses any `-Prefix` host other than `localhost`, `127.0.0.1`, or `[::1]`. If administrators should view it from their workstations without logging on to the host, publish it through an internal reverse proxy on TCP `443` that terminates TLS and requires Windows or SSO authentication before forwarding to the loopback port.
 
 ## 7. Connect Power BI through the gateway
 
@@ -139,7 +143,7 @@ Disable TLS inspection for the Power BI gateway destinations and ensure the corp
 | Collection host | Every `HostProtocol` and `LocalGroup` target | TCP 5985 or 5986 | Remote PowerShell to the member servers and workstations listed in `-ComputerName` |
 | Collection host | SQL Server | TCP 1433 | Inventory and health writes |
 | Health host | SQL Server | TCP 1433 | Health status reads |
-| Administrator workstations | Health site or reverse proxy | TCP 8088 or TCP 443 | Viewing the collector health page |
+| Administrator workstations | Authenticating reverse proxy for the health site | TCP 443 | Viewing the collector health page |
 | Gateway host | SQL Server | TCP 1433 | Scheduled Power BI dataset refresh |
 
 The gateway host must have no network path to domain controllers.

@@ -410,6 +410,9 @@ Describe 'AD DS collectors' {
             $rows.Kind | Should-All { $_ -eq 'LapsPosture' }
             @($rows.Properties.legacyexpirationpresent) | Should-BeCollection @($true, $false, $false)
             @($rows.Properties.windowsexpirationpresent) | Should-BeCollection @($false, $true, $false)
+            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter {
+                (@($PropertiesToLoad) -join ',') -eq 'objectSid,sAMAccountName,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime'
+            }
         }
     }
 
@@ -465,7 +468,25 @@ Describe 'AD DS collectors' {
             $row = Get-AdKeyCredentialLink
             $row.ObjectId | Should-Be "$script:DomainSid-1105"
             $row.Properties.valuecount | Should-Be 2
-            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter { $Filter -eq '(msDS-KeyCredentialLink=*)' }
+            Should-Invoke Invoke-LdapSearch -Times 1 -Exactly -ParameterFilter {
+                $Filter -eq '(msDS-KeyCredentialLink=*)' -and (@($PropertiesToLoad) -join ',') -eq 'objectSid,sAMAccountName,msDS-KeyCredentialLink'
+            }
+        }
+    }
+
+    Describe 'LDAP attribute lists' {
+        It 'names the attributes on every directory search' {
+            $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Collectors.ps1') -Raw
+            $calls = [regex]::Matches($source, 'Invoke-LdapSearch [^\r\n]*')
+            $calls.Count | Should-BeGreaterThan 0
+            foreach ($call in $calls) {
+                $call.Value | Should-MatchString '-PropertiesToLoad |Invoke-LdapSearch @search'
+            }
+        }
+
+        It 'never loads LAPS passwords' {
+            $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Collectors.ps1') -Raw
+            $source | Should-NotMatchString "'?ms-Mcs-AdmPwd'?[,\s)]|msLAPS-Password[,'\s)]|msLAPS-EncryptedPassword"
         }
     }
 

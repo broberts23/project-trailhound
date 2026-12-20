@@ -107,6 +107,20 @@ CREATE TABLE model.DimPrincipal (
 );
 GO
 
+IF OBJECT_ID(N'model.ReportDocument', N'U') IS NULL
+CREATE TABLE model.ReportDocument (
+    ScopeId nvarchar(256) NOT NULL,
+    Kind nvarchar(64) NOT NULL,
+    ObjectId nvarchar(512) NOT NULL,
+    Properties nvarchar(max) NOT NULL,
+    RunId uniqueidentifier NOT NULL
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ReportDocument_Scope_Kind')
+    CREATE INDEX IX_ReportDocument_Scope_Kind ON model.ReportDocument(ScopeId, Kind);
+GO
+
 IF OBJECT_ID(N'model.FactMembership', N'U') IS NULL
 CREATE TABLE model.FactMembership (
     ScopeId nvarchar(256) NOT NULL,

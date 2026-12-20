@@ -44,11 +44,11 @@ Alongside the collectors, the registration script installs `TrailHound-Superviso
 
 ## Health site
 
-`src/Start-IdentityHealthSite.ps1` serves a self-contained HTML status table displaying every scheduled collector's cadence, last success, last failure, exported object count, exit code, overdue state, and status detail. It binds to `http://localhost:8088/` unless you specify a different `-Prefix`.
+`src/Start-IdentityHealthSite.ps1` serves a self-contained HTML status table displaying every scheduled collector's cadence, last success, last failure, exported object count, exit code, and overdue state. Collector exception text stays in `health.Heartbeat.Detail` for administrators querying SQL and is not shown on the page. It binds to `http://localhost:8088/` unless you specify a different `-Prefix`, and refuses any host other than `localhost`, `127.0.0.1`, or `[::1]`. Remote viewers go through an authenticating TLS reverse proxy, as described in [Deployment](DEPLOYMENT.md).
 
 ## OpenTelemetry export
 
-`src/Send-IdentityTelemetry.ps1` reads `health.Heartbeat` and posts OTLP log records to `http://127.0.0.1:4318/v1/logs`, where `config/otel-collector.yaml` batches and writes them to `output/trailhound.jsonl`. If the local OpenTelemetry collector is unreachable, the script preserves the payload in `output/telemetry-fallback.jsonl` before raising an error. Cloud exporters are not in the default config. If you add one, put its endpoint on the proxy allow list in [Deployment](DEPLOYMENT.md) first.
+`src/Send-IdentityTelemetry.ps1` reads `health.Heartbeat` and posts OTLP log records to `http://127.0.0.1:4318/v1/logs`, where `config/otel-collector.yaml` batches and writes them to `output/trailhound.jsonl`. If the local OpenTelemetry collector is unreachable, the script preserves the payload in `output/telemetry-fallback.jsonl` before raising an error. A different `-OtlpEndpoint` must use `https`; plain `http` is accepted only for a loopback collector, because the records carry collector failure text. Run the script as the read-only health login described in [Deployment](DEPLOYMENT.md). Cloud exporters are not in the default config. If you add one, put its endpoint on the proxy allow list in [Deployment](DEPLOYMENT.md) first.
 
 ## Retention
 
