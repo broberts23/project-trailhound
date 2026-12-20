@@ -1,6 +1,6 @@
 # Reports
 
-Power BI connects to SQL Server through the on-premises data gateway using the project in `reports/TrailHound.pbip`. Out of the box, the semantic model points at `localhost` and imports three core views (`Collection quality`, `AD hygiene`, and `Evidence`), so update the SQL Server host name before publishing to the Power BI service. All remaining report views are already created by `sql/002_report_views.sql` and indexed in `reports/pages.json`.
+Power BI connects to SQL Server through the on-premises data gateway using the project in `reports/TrailHound.pbip`. Out of the box, the semantic model points at `localhost` and imports three core views (`vw_CollectionQuality`, `vw_AdHygiene`, and `vw_Evidence`) for its starter pages, so update the SQL Server host name before publishing to the Power BI service. All remaining report views are created by `sql/002_report_views.sql` and indexed in `reports/pages.json`. See [Collection map](collection-map.md) for how each collector populates these views and which BloodHound questions map to each page.
 
 The report mockups shown below use fictional numbers to illustrate page layout and do not represent a real domain.
 
@@ -46,7 +46,7 @@ Start here whenever numbers look unexpectedly low. This page shows object counts
 
 ## AD hygiene
 
-AD hygiene surfaces directory account settings commonly reviewed during audits—such as non-expiring passwords, password-not-required flags, reversible encryption, DES-only encryption, missing Kerberos pre-authentication, and SPN accounts—alongside `IsPrivileged` from the group membership closure.
+AD hygiene reports directory account settings commonly reviewed during audits (non-expiring passwords, password-not-required flags, reversible encryption, DES-only encryption, missing Kerberos pre-authentication, and SPN accounts) alongside `IsPrivileged` from the group membership closure.
 
 ![Mock AD hygiene page with fictional accounts](images/mock-ad-hygiene.jpg)
 
@@ -56,11 +56,11 @@ AD hygiene surfaces directory account settings commonly reviewed during audits�
 | svc-backup | No | Yes | No |
 | jamie.cole | No | No | Yes |
 
-For Kerberoastable accounts, filtering for enabled users with an SPN (excluding managed service accounts) provides the list and total count without needing a graph canvas or attack-path ranking.
+To find Kerberoastable accounts, filter for enabled users with an SPN (excluding managed service accounts); that yields the list and total count without needing a graph canvas or attack-path ranking.
 
 ## Evidence
 
-The Evidence page projects `model.FactEvidence`, showing the technical condition (`true`, `false`, or `unknown`), what the observation proves, and any coverage boundaries for each in-scope ASD Essentials action. An `unknown` condition simply means the collector lacked visibility to decide, and the report intentionally omits effectiveness ratings (`not effective`, `partially effective`, or `fully effective`), which remain human assessor judgements.
+The Evidence page projects `model.FactEvidence`, showing the technical condition (`true`, `false`, or `unknown`), what the observation proves, and the coverage boundaries for each in-scope ASD Essentials action. An `unknown` condition simply means the collector lacked visibility to decide, and the report intentionally omits effectiveness ratings (`not effective`, `partially effective`, or `fully effective`), which remain human assessor judgements.
 
 ![Mock evidence page with fictional action rows](images/mock-evidence.jpg)
 

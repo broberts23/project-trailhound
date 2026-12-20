@@ -7,7 +7,7 @@ TrailHound gathers technical observations for a focused slice of [ASD Essentials
 Each action below maps to specific directory, cloud, or configuration facts, along with explicit notes on what cannot be inferred from telemetry alone:
 
 - **IT.IDE-01.2.** Tracks current identity, computer, and Azure resource records collected by this tool alongside run-to-run drift. Visibility stops at the directories and subscriptions in scope.
-- **IT.PRO-13.1.** Captures account enabled state, both last-logon attributes, built-in RID `500` and RID `501` status, and password-not-required flags. Approved exceptions can be joined from `config/exceptions.json` when present; otherwise, exception status remains `unknown`.
+- **IT.PRO-13.1.** Captures account enabled state, both last-logon attributes, built-in RID `500` and RID `501` status, and password-not-required flags in `model.DimPrincipal`, and emits `IT.PRO-13.1` evidence rows for enabled users without `lastlogontimestamp`. The export does not read an exceptions list, so whether an account has an approved exception remains `unknown` unless joined separately.
 - **IT.PRO-13.4.** Records Entra authentication method types and Conditional Access grant controls, explicitly distinguishing SMS, voice, and push-only methods from phishing-resistant MFA. Coverage outside Entra remains `unknown`.
 - **IT.PRO-13.5.** Observes domain controller and host protocol posture alongside Entra legacy-authentication blocking policies. It does not infer whether a time-bound decommissioning plan exists.
 - **IT.PRO-13.6.** Checks `haslaps` and whether LAPS password-expiration attributes are populated without ever reading password values. Whether passwords are truly unique across every host stays `unknown`.
@@ -17,4 +17,4 @@ Each action below maps to specific directory, cloud, or configuration facts, alo
 
 ## Out of scope
 
-Governance processes, secret scanning across codebases and file shares, dedicated admin workstations, centralized administrative audit logs, backups, application control, patching, network segmentation, content filtering, and all other Essentials actions are not collected here. In `model.FactEvidence`, `Condition` is recorded strictly as `true`, `false`, or `unknown`, and `Proves` as `configuration` or `operation`—an uncollected action is never treated as a pass.
+Governance processes, secret scanning across codebases and file shares, dedicated admin workstations, centralized administrative audit logs, backups, application control, patching, network segmentation, content filtering, and all other Essentials actions are not collected here. In `model.FactEvidence`, `Condition` is recorded strictly as `true`, `false`, or `unknown`, and `Proves` as `configuration` or `operation`; an uncollected action is never treated as a pass.

@@ -1,6 +1,6 @@
 # Collectors
 
-The entry point `src/Invoke-IdentityAudit.ps1` accepts one or more collector names and dispatches each to its corresponding function in `src/Collectors.ps1`. If you invoke the script without `-Collectors`, it runs `User`, `Group`, and `Membership` so you can validate a domain quickly before enabling the full suite.
+The entry point `src/Invoke-IdentityAudit.ps1` accepts one or more collector names and dispatches each to its function in `src/Collectors.ps1`. If you run the script without `-Collectors`, it runs `User`, `Group`, and `Membership` so you can validate a domain quickly before enabling the full suite. For how each collected kind maps to report views, BloodHound questions, and ASD Essentials actions, see [Collection map](collection-map.md).
 
 ```mermaid
 flowchart TB
@@ -82,4 +82,4 @@ Several checks verify whether a protective control exists or a legacy secret is 
 
 ## Concurrency and run tracking
 
-Each collector execution acquires an exclusive session lock via `sp_getapplock` so a slow job cannot overlap with its next scheduled trigger. Every run writes its own `inventory.Run` row recording the script's SHA-256 hash, the package version, and the pinned BloodHound commit `4d788d206fd1ad14ed463f5723c83bf69d728796`.
+Each collector run takes an exclusive session lock via `sp_getapplock` so a slow job cannot overlap with its next scheduled trigger. Every run writes an `inventory.Run` row recording the script's SHA-256 hash, the package version, and the pinned BloodHound commit `4d788d206fd1ad14ed463f5723c83bf69d728796`.

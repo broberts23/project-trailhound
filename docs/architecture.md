@@ -1,6 +1,6 @@
 # Architecture
 
-TrailHound is built around four cooperating runtime stages. PowerShell collectors gather raw configuration and relationship snapshots as JSON documents. SQL Server preserves both the historical record and a pointer to the latest successful snapshot for each scope. A separate export job projects that snapshot into a relational star schema, which Power BI consumes over an on-premises data gateway. Alongside the identity pipeline, a lightweight supervisor and health site monitor whether every scheduled collector actually ran.
+TrailHound runs across four cooperating stages. PowerShell collectors gather configuration and relationship snapshots as JSON documents. SQL Server keeps both the historical record and a pointer to the latest successful snapshot for each scope. A separate export job projects that snapshot into a relational star schema, which Power BI reads over an on-premises data gateway. Alongside the identity pipeline, a supervisor job and local health site monitor whether every scheduled collector ran on time.
 
 ```mermaid
 flowchart LR
@@ -42,7 +42,7 @@ flowchart LR
 
 ## Runtime components
 
-Each component has a narrow responsibility and writes only to its designated schema, making permissions straightforward to audit.
+Each component has a narrow responsibility and writes only to its designated schema, so database permissions stay straightforward to audit.
 
 | Component | Runs on | Reads | Writes |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Each component has a narrow responsibility and writes only to its designated sch
 | `src/Export-IdentitySemanticModel.ps1` | Collection host or an admin host | Current snapshot in `inventory` | `model` tables |
 | `src/Invoke-IdentitySupervisor.ps1` | Collection host | `schedule/collectors.json`, `health.Heartbeat` | `health.Schedule`, overdue flag |
 | `src/Start-IdentityHealthSite.ps1` | Health host | `health.Schedule`, `health.Heartbeat` | Nothing |
-| On-premises data gateway | Gateway host | `model` and `health` | Nothing in SQL Server |
+| On-premises data gateway | Gateway host | `model` report views and `health` | Nothing in SQL Server |
 | `reports/TrailHound.pbip` | Power BI Desktop, then the service | Gateway dataset | Nothing in SQL Server |
 
 ## Lifecycle of a collector run
@@ -77,8 +77,8 @@ Using `sp_getapplock` guarantees that two overlapping executions of the same col
 
 ## Data access boundaries
 
-The Power BI on-premises data gateway connects with a dedicated login assigned to the `TrailHoundGateway` database role. That role can read only from the `model` and `health` schemas, and row-level security filters every `model` table against `model.GatewayScope` so the gateway sees only the `ScopeId` values explicitly authorized for its login. By design, the gateway host has no network route to domain controllers or SYSVOL.
+The Power BI on-premises data gateway connects with a dedicated login assigned to the `TrailHoundGateway` database role. That role can read only the `model` report views and `health` (`inventory` and `model.GatewayScope` are explicitly denied). Row-level security filters every underlying `model` table against `model.GatewayScope`, so the gateway sees only the `ScopeId` values authorized for its login. By design, the gateway host has no network route to domain controllers or SYSVOL.
 
 ## What this system intentionally leaves out
 
-TrailHound captures configuration state, group membership, role assignments, and raw permission entries. It does not simulate attack paths or render a graph canvas, nor does it automatically score an ASD Essentials action as effective. Sensitive material—including secret values, LAPS passwords, Group Policy Preferences `cpassword` strings, and raw `msDS-KeyCredentialLink` key bytes—is stripped before any document is persisted.
+TrailHound captures configuration state, group membership, role assignments, and raw permission entries. It does not simulate attack paths or render a graph canvas, nor does it automatically score an ASD Essentials action as effective. Sensitive material (secret values, LAPS passwords, Group Policy Preferences `cpassword` strings, and raw `msDS-KeyCredentialLink` key bytes) is stripped before any document is written to SQL Server.

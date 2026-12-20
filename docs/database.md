@@ -34,7 +34,7 @@ flowchart TB
 
 ## The inventory schema
 
-The `inventory` schema acts as the append-only evidence store. Collectors insert raw object documents keyed by `RunId`, `ScopeId`, and `Kind`, and update `CurrentSnapshot` only after a collector finishes cleanly.
+The `inventory` schema is the append-only evidence store. Collectors insert raw object documents keyed by `RunId`, `ScopeId`, and `Kind`, and update `CurrentSnapshot` only after a collector finishes cleanly.
 
 | Table | Grain | Notes |
 | --- | --- | --- |
@@ -81,10 +81,10 @@ Splitting SQL permissions across five logins ensures neither the collection host
 
 | Login | Database role | Permitted actions |
 | --- | --- | --- |
-| Collector | `TrailHoundCollector` | Insert runs and documents, close a run through the `FinishedAt`, `ExitCode`, `Status`, `ObjectCount`, and `ErrorMessage` columns, advance `CurrentSnapshot`, and update `Heartbeat` and `Schedule`. It reads only run keys and documents. `UPDATE` on `inventory.Document` and `DELETE` on `inventory` and `health` are denied |
+| Collector | `TrailHoundCollector` | Insert `Run` and `Document` rows, update only the completion columns (`FinishedAt`, `ExitCode`, `Status`, `ObjectCount`, `ErrorMessage`) on `inventory.Run`, advance `CurrentSnapshot`, and update `Heartbeat` and `Schedule`. Reads are limited to `RunId` and `Collector` on `inventory.Run`, plus `inventory.Document`, `inventory.CurrentSnapshot`, `health.Schedule`, and `health.Heartbeat`. `UPDATE` on `inventory.Document` and `DELETE` on `inventory` and `health` are denied |
 | Health | `TrailHoundHealth` | Read `health` for the health site and telemetry export |
 | Export | `TrailHoundExport` | Read `inventory` and replace `model` rows for any scope; row-level security lets this role through |
 | Gateway | `TrailHoundGateway` | Read the `model` report views and `health`; every `model` table under a view is filtered to scopes present in `model.GatewayScope`. `inventory` and `model.GatewayScope` are denied |
 | Administrator | `db_owner` | Schema deployment, retention deletes, and login/role management |
 
-`sql/003_model.sql` creates the roles, their grants, and the row-level security policies. The unit suite checks these scripts statically; it does not run them against SQL Server, so apply them to a test database before relying on a change. Creating the Windows or SQL logins, adding them to the roles, and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).
+`sql/003_model.sql` creates the four custom roles, their grants, and the row-level security policies. The unit suite checks these scripts statically; it does not run them against SQL Server, so apply them to a test database before relying on a change. Creating the Windows or SQL logins, adding them to the roles, and populating `model.GatewayScope` are operator steps covered in [Deployment](DEPLOYMENT.md).

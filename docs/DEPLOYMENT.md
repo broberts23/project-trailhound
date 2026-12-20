@@ -52,7 +52,7 @@ Next, create five distinct SQL or Windows logins so duties stay separated, and k
 | Gateway login | `TrailHoundGateway`: read the `model` report views and `health` only; `inventory` and `model.GatewayScope` are denied | On-premises data gateway |
 | Administrator | `db_owner`: schema install, retention cleanup, and login grants | Manual maintenance and retention |
 
-`sql/003_model.sql` creates all four roles and their grants. Creating the logins and adding them to the roles is up to you. The collector, health, and export logins are Windows logins for the accounts that run those tasks, and the gateway must also be told which `ScopeId` values it may read through `model.GatewayScope`:
+`sql/003_model.sql` creates the four custom roles and their grants (`db_owner` is built in). Creating the logins and adding them to the roles is up to you. The collector, health, and export logins are Windows logins for the accounts that run those tasks, and the gateway must also be told which `ScopeId` values it may read through `model.GatewayScope`:
 
 ```sql
 ALTER ROLE TrailHoundCollector ADD MEMBER [CONTOSO\gmsa-identity$];
@@ -80,7 +80,7 @@ Collectors targeting Entra ID and Azure Resource Manager authenticate as an app 
 1. On the collection host, create or enroll an RSA certificate (2048-bit or larger) in `Cert:\LocalMachine\My`. Mark the private key non-exportable if your PKI allows it.
 2. Grant `CONTOSO\gmsa-identity$` **Read** on the private key (certificate console, **All Tasks**, **Manage Private Keys**). Give no other TrailHound account access to it.
 3. Export the public certificate only (`.cer`) and upload it under **Certificates & secrets** on the app registration. Remove any client secrets from the registration.
-4. Set these machine-level environment variables on the collection host. None of them is a secret, so other processes reading them gains nothing:
+4. Set these machine-level environment variables on the collection host. None of them is a secret, so other local processes reading them gain nothing:
 
 | Variable | Purpose |
 | --- | --- |
@@ -105,7 +105,7 @@ Inspect `inventory.Run` to confirm `Status = 'succeeded'` and a non-zero `Object
 
 ## 5. Register scheduled tasks
 
-The four target-bound collectors ship disabled because the manifest can't know your hosts. To schedule one, list its targets under `arguments` and set `enabled` to `true`. Registration refuses to run while an enabled `CaPosture`, `DcProtocol`, `HostProtocol` or `LocalGroup` entry has an empty target list:
+The four target-bound collectors ship disabled because the manifest cannot know your hosts. To schedule one, list its targets under `arguments` and set `enabled` to `true`. Registration refuses to run while an enabled `CaPosture`, `DcProtocol`, `HostProtocol`, or `LocalGroup` entry has an empty target list:
 
 ```json
 { "name": "LocalGroup", "cronHint": "weekly Sunday 03:00", "intervalHours": 168, "graceMinutes": 360, "enabled": true, "arguments": { "ComputerName": ["srv01.contoso.local", "srv02.contoso.local"] } }
@@ -119,7 +119,7 @@ Use the registration script to create Task Scheduler entries for every enabled c
 pwsh -NoProfile -File .\src\Register-IdentityTasks.ps1 -SqlServer sql01 -Database TrailHound -Scope contoso.local -Account 'CONTOSO\gmsa-identity$'
 ```
 
-Run the registration scripts from an elevated session. `-Account` is required. They refuse `SYSTEM`, `NETWORK SERVICE`, and `LOCAL SERVICE`, because those accounts carry far more than read rights on the host and would connect to SQL Server as the computer account. Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped.
+Run the registration scripts from an elevated session. Each script requires `-Account` and refuses `SYSTEM`, `NETWORK SERVICE`, and `LOCAL SERVICE`, because those accounts carry far more than read rights on the host and would connect to SQL Server as the computer account. Each task carries only the server and database names and connects with integrated authentication as the task account, so no credential is written into the task definition or the process command line. Disabled collectors in the manifest are skipped.
 
 Register the daily model export for each scope under the export account. It runs at 10:00 by default, after the shipped daily collectors and their grace periods; pass `-At` to move it:
 
@@ -196,7 +196,7 @@ Keeping the gateway in HTTPS mode restricts Azure Relay traffic to TCP `443`. Po
 | `ecs.office.com` | TCP 443 |
 | `gatewayadminportal.azure.com` | TCP 443 |
 
-GitHub is not required on any production host because packages are imported offline. If you later enable a cloud exporter in OpenTelemetry, add that sink's endpoint to the allow list before turning it on.
+GitHub access is not required on any production host because packages are imported offline. If you later enable a cloud exporter in OpenTelemetry, add that sink's endpoint to the allow list before turning it on.
 
 ## Retention and gateway access maintenance
 

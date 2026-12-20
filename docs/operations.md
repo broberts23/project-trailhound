@@ -29,7 +29,7 @@ Running `src/Register-IdentityTasks.ps1` creates one Windows Scheduled Task per 
 | `hourly` | Every hour |
 | `weekly Sunday HH:mm` | Weekly on that day and time |
 
-`CaPosture`, `DcProtocol`, `HostProtocol` and `LocalGroup` ship disabled with empty target lists. Enable one only after listing its authorized hosts in the entry's `arguments` object (`CaComputer`, `DomainController`, or `ComputerName`); registration passes them to the task and refuses an enabled entry whose list is empty. [Deployment](DEPLOYMENT.md) shows an example entry.
+`CaPosture`, `DcProtocol`, `HostProtocol`, and `LocalGroup` ship disabled with empty target lists. Enable one only after listing its authorized hosts in the entry's `arguments` object (`CaComputer`, `DomainController`, or `ComputerName`); registration passes them to the task and refuses an enabled entry whose list is empty. [Deployment](DEPLOYMENT.md) shows an example entry.
 
 Every task runs as a gMSA with a password logon, so it runs whether or not anyone is logged on. `Register-IdentityHealthTasks.ps1` adds the health site and telemetry tasks under the health account, and `Register-IdentityExportTask.ps1` adds a daily export per scope under the export account; [Deployment](DEPLOYMENT.md) has the commands.
 
@@ -46,7 +46,7 @@ Alongside the collectors, the registration script installs `TrailHound-Superviso
 
 ## Health site
 
-`src/Start-IdentityHealthSite.ps1`, run by the `TrailHound-HealthSite` startup task, serves a self-contained HTML status table displaying every scheduled collector's cadence, last success, last failure, exported object count, exit code, and overdue state. Collector exception text stays in `health.Heartbeat.Detail` for administrators querying SQL and is not shown on the page. It binds to `http://localhost:8088/` unless you specify a different `-Prefix`, and refuses any host other than `localhost`, `127.0.0.1`, or `[::1]`. Remote viewers go through an authenticating TLS reverse proxy, as described in [Deployment](DEPLOYMENT.md).
+`src/Start-IdentityHealthSite.ps1`, run by the `TrailHound-HealthSite` startup task, serves a self-contained HTML status table with every scheduled collector's cadence, last success, last failure, exported object count, exit code, and overdue state. Collector exception text stays in `health.Heartbeat.Detail` for administrators querying SQL and is not shown on the page. It binds to `http://localhost:8088/` unless you specify a different `-Prefix`, and refuses any host other than `localhost`, `127.0.0.1`, or `[::1]`. Remote viewers go through an authenticating TLS reverse proxy, as described in [Deployment](DEPLOYMENT.md).
 
 ## OpenTelemetry export
 
@@ -64,4 +64,4 @@ This removes `inventory.Document` and finished `inventory.Run` rows older than t
 
 ## Standard operating sequence
 
-After a collection window closes, confirm the `inventory.Run` records succeeded, check that the `TrailHound-Export-<scope>` task ran for each scope, trigger or await the scheduled Power BI gateway refresh, and glance at the health site to ensure nothing is marked overdue.
+After a collection window closes, confirm the `inventory.Run` records succeeded, check that the `TrailHound-Export-<scope>` task ran for each scope, trigger or await the scheduled Power BI gateway refresh, and check the health site to confirm nothing is marked overdue.
